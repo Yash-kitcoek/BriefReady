@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { errorMessage } from "@/lib/errors";
 import { fullText } from "@/lib/export";
 import { createProject, exampleProject, EXAMPLES, withNewReview } from "@/lib/project";
 import { clearActive, deleteProject, listProjects, loadActive, loadInput, parseProjectFile, saveInput, saveProject } from "@/lib/storage";
@@ -62,7 +63,7 @@ export function Workspace({ preview, sections }: { preview: ReactNode; sections:
         body: JSON.stringify({ requestText }),
       });
       const data = await response.json().catch(() => null);
-      if (!response.ok) return setError(data?.error ?? OFFLINE);
+      if (!response.ok) return setError(errorMessage(response.status, data, OFFLINE));
       onDone(AnalyzeResponseSchema.parse(data));
     } catch {
       setError(OFFLINE);

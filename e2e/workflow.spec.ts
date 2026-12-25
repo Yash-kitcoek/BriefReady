@@ -193,3 +193,18 @@ for (const [name, width, height] of [["small phone", 320, 640], ["tablet", 768, 
     }
   });
 }
+
+test("the firewall's own 429 reply is shown as a message", async ({ page }) => {
+  await page.route("**/api/*", (r) => r.fulfill({ status: 429, json: { error: { code: "429", message: "Too Many Requests", id: "x" } } }));
+  await page.goto("/");
+  await page.getByLabel("Client request").fill("Build a website.");
+  await page.getByRole("button", { name: "Analyse request" }).click();
+  await expect(page.getByText("Please wait up to 10 minutes")).toBeVisible();
+  await expect(page.getByLabel("Client request")).toHaveValue("Build a website.");
+  await page.getByRole("button", { name: "Open this example project" }).click();
+  await tab(page, "Scope changes");
+  await page.getByRole("button", { name: "Save as version 1" }).click();
+  await page.getByRole("button", { name: "Use the example message" }).click();
+  await page.getByRole("button", { name: "Compare with scope" }).click();
+  await expect(page.getByText("Please wait up to 10 minutes")).toBeVisible();
+});

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CLASSIFICATION_LABELS, nextBaseline, scopeFromFindings } from "@/lib/compare";
+import { errorMessage } from "@/lib/errors";
 import { segment } from "@/lib/evidence";
 import { MARK } from "@/lib/highlight";
 import { changeMessage } from "@/lib/messages";
@@ -92,7 +93,7 @@ function CompareChanges({ project, current, update }: { project: Project; curren
         body: JSON.stringify({ message, scope: current.items }),
       });
       const data = await response.json().catch(() => null);
-      if (!response.ok) return setError(data?.error ?? "We couldn't compare this right now. Your text is still here.");
+      if (!response.ok) return setError(errorMessage(response.status, data, "We couldn't compare this right now. Your text is still here."));
       const result = CompareResponseSchema.parse(data);
       const review: ChangeReview = { ...result, id: crypto.randomUUID(), createdAt: new Date().toISOString(), baselineVersion: current.version, message: message.trim(), reply: null, resultVersion: null };
       update((p) => ({ ...p, changeReviews: [...p.changeReviews, review] }));

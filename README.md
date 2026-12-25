@@ -61,7 +61,7 @@ vercel link
 vercel deploy --prod
 ```
 
-Then add the rate-limit rule described in [docs/SECURITY.md](docs/SECURITY.md).
+For a new project, also add the rate-limit rule described in [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Built with
 

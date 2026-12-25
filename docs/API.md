@@ -1,6 +1,6 @@
 # API
 
-Both endpoints accept and return JSON. Types are defined as Zod schemas in `src/lib/types.ts`. Errors always have the shape `{ "error": "message" }`.
+Both endpoints accept and return JSON. Types are defined as Zod schemas in `src/lib/types.ts`. Errors from the app have the shape `{ "error": "message" }`.
 
 ## POST /api/analyze
 
@@ -49,6 +49,6 @@ Response 200: `{ "mode", "changes", "needsReview" }`. Each change has `id`, `cla
 | --- | --- |
 | 400 | Not JSON, or missing or invalid fields |
 | 413 | Text over 12,000 characters, or body over 200,000 |
-| 429 | Too many calls from one address |
+| 429 | Too many calls from one address. The firewall sends its own body: `{ "error": { "code", "message", "id" } }` |
 | 502 | The model's reply did not fit the schema, twice |
 | 503 | The provider failed or timed out |
