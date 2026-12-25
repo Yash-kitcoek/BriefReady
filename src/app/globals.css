@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-serif: var(--font-newsreader);
+  --color-desk: #e9edf0;
+  --color-paper: #ffffff;
+  --color-ink: #17252f;
+  --color-soft: #51626e;
+  --color-line: #c8d1d7;
+  --color-pen: #1d4ed8;
+  --color-confirmed: #14603c;
+  --color-confirmed-mark: #c5ecd2;
+  --color-unclear: #7d4600;
+  --color-unclear-mark: #ffe08f;
+}
+
+html {
+  color-scheme: light;
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-desk);
+  color: var(--color-ink);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-pen);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-10 cursor-pointer items-center justify-center rounded-md border border-line bg-paper px-3.5 text-sm font-medium hover:border-ink disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply border-ink bg-ink px-5 text-white hover:bg-pen;
+  }
+  .card {
+    @apply rounded-lg border border-line bg-paper p-5 sm:p-6;
+  }
+  .field {
+    @apply w-full resize-y rounded-md border border-line bg-paper px-3 py-2 leading-relaxed hover:border-soft;
+    field-sizing: content;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+@media print {
+  body {
+    background: white;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .card,
+  .field {
+    border: 0;
+    padding: 0;
+    resize: none;
+  }
+}
