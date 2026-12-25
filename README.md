@@ -1,71 +1,89 @@
 # BriefReady
 
-Paste a client's project request. BriefReady lists what is **confirmed**, what is **unclear** and what is **missing**, shows the client's exact words behind each point, and drafts an editable brief, a deliverables checklist and a prioritised question list.
-
-For freelancers, small agencies, designers and consultants who need to clarify scope before quoting or starting work.
+**From vague client requests to clear, agreed project scopes.**
 
 Live demo: https://briefready-psi-two.vercel.app
 
+![Scope overview for the example project](docs/screenshots/overview.png)
+
+## The problem
+
+"Build a modern website quickly." A freelancer who quotes on that message has guessed the pages, the deadline, who writes the content and when the work is finished. Each guess can become unpaid work or a dispute.
+
+A general AI chat makes this worse, because it fills gaps with sensible-sounding details. BriefReady does the opposite: it shows what the client said, in their own words, and keeps everything else visibly open.
+
+## What it does
+
+1. **Understand the scope.** Findings are confirmed, unclear or missing, each linked to the client's exact words. A clarity score from 0 to 100 shows its full working. The biggest gaps come first, with why they matter, what could go wrong and what to ask.
+2. **Agree on the scope.** Open questions become one editable message in three tones. The edited brief can be shared as a link, and the client's approval or change request is recorded with its time.
+3. **Protect the scope.** Save the agreed scope as a fixed version. Paste a new client message to see what is new, modified, removed or already covered, with evidence and a draft reply.
+
+It also has an estimate built from your own hours and rate, Markdown export, print, project files and drafts saved in the browser.
+
+| Evidence | Scope changes |
+| --- | --- |
+| ![Evidence view](docs/screenshots/evidence.png) | ![Scope change view](docs/screenshots/scope-changes.png) |
+
 ## Run it
+
+Needs Node.js 22 or newer.
 
 ```bash
 npm install
 npm run dev
 ```
 
-It works without any key, using the basic scan described below. For AI reviews, use one of:
+It works without any key, using the basic keyword scan. For AI reviews, use one of:
 
-- **Your Anthropic key**: copy `.env.example` to `.env.local` and set `AI_PROVIDER_API_KEY`.
-- **Vercel AI Gateway**: no key needed on Vercel, since the project's OIDC token is used. The Vercel team needs a card on file or gateway credit. Locally, run `vercel env pull .env.local`.
+- **Vercel AI Gateway:** on Vercel no key is needed, but the team must have a card on file or gateway credit.
+- **Your own Anthropic key:** copy `.env.example` to `.env.local` and set `AI_PROVIDER_API_KEY`.
 
-`AI_PROVIDER_MODEL` overrides the default model, Claude Opus 5.6. Opus 5.6 requires 30-day data retention at the provider.
-
-## How it works
-
-```
-Browser -> POST /api/analyze -> input checks and rate limit
-        -> Claude (structured output, Zod schema, one retry)
-        -> quote verifier -> brief, checklist and questions built in code -> editable workspace
-```
-
-- The model only proposes findings. `src/lib/review.ts` checks that every Confirmed and Unclear quote is an exact substring of the request. A finding that fails is left out and listed under "Needs human review".
-- Code, not the model, builds the brief and checklist, from Confirmed findings only and with the client's own words. Everything else says "To be confirmed".
-- Questions come only from Unclear and Missing findings, ordered by impact, then scope, deadline, functionality, content, acceptance.
-- The pasted request is treated as data. It is delimited in the prompt, output is validated, and nothing in it can trigger an action.
-- **Basic scan**: with no usable AI account, `src/lib/basic-scan.ts` applies keyword rules and the page says so. It can miss points and misread context.
-
-## API
-
-`POST /api/analyze` with `{ "requestText": "..." }` (1 to 12,000 characters)
-
-| Status | Meaning |
+| Variable | Purpose |
 | --- | --- |
-| 200 | `{ originalRequest, review }`; types are in `src/lib/types.ts`. `review.mode` is `ai` or `basic` |
-| 400 / 413 | Invalid or too-long input |
-| 429 | More than 15 reviews in 10 minutes from one address |
-| 502 | Model output did not match the schema, twice |
-| 503 | Provider failed or timed out |
+| `AI_PROVIDER_API_KEY` | Optional. Anthropic API key, used only on the server |
+| `AI_PROVIDER_MODEL` | Optional. Replaces the default, Claude Opus 5.6, which needs 30-day data retention at the provider |
 
-## Tests
+## Test it
 
 ```bash
-npm test                         # unit, API and component tests; the model is mocked
+npm test                           # rules, API and components; the model is mocked
+npm run typecheck
 npm run build && npm run test:e2e  # browser tests, desktop and mobile; needs Chrome
-BASE_URL=https://... npm run test:e2e  # same tests against a deployment (uses AI credit if AI is on)
+npm run eval                       # accuracy on 18 labelled requests
 ```
+
+Add `BASE_URL=https://...` to run the browser tests against a deployment, or `EVAL_URL=https://...` for the benchmark. Both use AI credit if AI is on there.
+
+## Deploy it
+
+```bash
+vercel link
+vercel deploy --prod
+```
+
+Then add the rate-limit rule described in [docs/SECURITY.md](docs/SECURITY.md).
+
+## Built with
+
+Next.js 16, React 19 and TypeScript for one codebase with a server side; Zod so model output, saved projects and shared links are checked against the same schemas; the Anthropic SDK for structured output; Tailwind CSS 4; Vitest, Testing Library and Playwright. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how they fit together.
+
+## AI use
+
+- **In the product:** Claude proposes findings and scope changes. Code checks every quote, corrects statuses the wording does not support, and builds the brief, score, questions and messages. Without a usable AI account, keyword rules run instead and the page says so.
+- **To build it:** the code, tests, documents and benchmark labels were written with Claude Code.
 
 ## Privacy
 
-No accounts, database, analytics or request logging. The request lives in browser memory and is sent to the server and, for AI reviews, the AI provider, which may retain it under its own policy.
+Analysed text goes to the server and, for AI reviews, to the AI provider. BriefReady does not store or log it. Projects stay in the browser, unencrypted. Details: [docs/SECURITY.md](docs/SECURITY.md).
 
-## Known limits
+## Limits
 
-- A verified quote proves the words are in the request, not that they were interpreted correctly.
-- One request at a time; no attachments or threads. Tested in English only.
-- The rate limit is counted per server instance.
+- A checked quote proves the words are there, not that they were understood correctly.
+- **The AI path has only been tested with mocked replies**, because the account has no AI credit yet. Benchmark numbers are for the basic scan.
+- English only. One request at a time, with no attachments.
+- Projects do not sync between devices.
+- Client answers travel as a code the client sends back. This is not a legal signature.
 
-Next: per-finding corrections, multi-message review, saved versions with consent.
+## More
 
-## Disclosure
-
-Built with AI assistance (Claude Code) from the team's build guide. Libraries: Next.js, React, Tailwind CSS, Zod, Anthropic SDK, Vitest, Testing Library, Playwright.
+[Architecture](docs/ARCHITECTURE.md), [API](docs/API.md), [Evaluation](docs/AI_EVALUATION.md), [Security](docs/SECURITY.md), [Roadmap](docs/ROADMAP.md), [Demo script](docs/DEMO_SCRIPT.md), [Audit](docs/PROJECT_AUDIT.md)

@@ -1,63 +1,195 @@
 import { expect, test, type Page } from "@playwright/test";
 
-async function analyseExample(page: Page) {
+const DEMO = "Hi, I need a modern website for my small clothing business. It should look good on mobile and have a contact section. We may need online payments later. Can you finish it quickly?";
+const CHANGE = "Can we also add an admin dashboard, product inventory and payment integration?";
+const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true }).click();
+const noSidewaysScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
+async function analyse(page: Page, text = DEMO) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Use an example" }).click();
-  await page.getByRole("button", { name: "Analyse" }).click();
-  await expect(page.getByRole("heading", { name: /\d+ confirmed, \d+ unclear, \d+ missing/ })).toBeVisible({ timeout: 40_000 });
+  await page.getByLabel("Client request").fill(text);
+  await page.getByRole("button", { name: "Analyse request" }).click();
+  await expect(page.getByRole("heading", { name: "Scope clarity" })).toBeVisible({ timeout: 100_000 });
 }
 
-test("paste, analyse, trace evidence, edit and copy", async ({ page, context }) => {
+test("full journey: vague request to protected scope", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await analyseExample(page);
+  await analyse(page);
 
-  await page.getByRole("button", { name: /^Show in request/ }).first().click();
+  // Score and critical gaps
+  const score = Number(await page.getByTestId("score").textContent());
+  expect(score).toBeGreaterThan(0);
+  expect(score).toBeLessThan(85);
+  await expect(page.getByRole("region", { name: "Settle these before you quote" }).getByRole("listitem").first()).toContainText("Critical");
+  await noSidewaysScroll(page);
+
+  // Evidence
+  await page.getByRole("button", { name: /^See the client's words/ }).first().click();
   await expect(page.locator("mark[data-active]").first()).toBeInViewport();
+  await noSidewaysScroll(page);
 
+  // Brief
+  await tab(page, "Brief");
   const timeline = page.getByLabel("Timeline, line 1");
   await expect(timeline).toHaveValue("To be confirmed");
   await timeline.fill("Launch on 1 June");
   await page.getByRole("checkbox").first().check();
-  await page.getByLabel("Question 1", { exact: true }).fill("When do you launch?");
-  await page.getByRole("button", { name: "Copy all", exact: true }).click();
-  await expect(page.getByText("Copied to clipboard.")).toBeVisible();
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toContain("- Launch on 1 June");
-  expect(copied).toContain("- [x] ");
-  expect(copied).toContain("1. When do you launch?");
-  await expect(timeline).toHaveValue("Launch on 1 June");
+  await noSidewaysScroll(page);
 
+  // Questions and message
+  await tab(page, "Client");
+  const message = page.getByLabel("Message to the client", { exact: true }).and(page.locator("textarea"));
+  await page.getByLabel("Question 1", { exact: true }).fill("Which pages do you need?");
+  await expect(message).toHaveValue(/1\. Which pages do you need\?/);
+  await page.getByRole("button", { name: "Remove question 1", exact: true }).click();
+  await expect(message).not.toHaveValue(/Which pages do you need\?/);
+  await page.getByLabel("Friendly").check();
+  await expect(message).toHaveValue(/^Hi there/);
+  await message.fill("My own message");
+  await page.getByRole("button", { name: "Copy message" }).click();
+  await expect(page.getByText("Copied to clipboard.")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("My own message");
+  await noSidewaysScroll(page);
+
+  // Saved across a reload
+  await page.reload();
+  await tab(page, "Client");
+  await expect(message).toHaveValue("My own message");
+  await tab(page, "Brief");
+  await expect(timeline).toHaveValue("Launch on 1 June");
+  await expect(page.getByRole("checkbox").first()).toBeChecked();
+
+  // Scope version 1, then a new client message
+  await tab(page, "Scope changes");
+  await page.getByRole("button", { name: "Save as version 1" }).click();
+  await expect(page.getByRole("heading", { name: "Agreed scope, version 1" })).toBeVisible();
+  await page.getByLabel("New client message", { exact: true }).and(page.locator("textarea")).fill(CHANGE);
+  await page.getByRole("button", { name: "Compare with scope" }).click();
+  const changes = page.getByRole("region", { name: "Detected changes" });
+  await expect(changes.locator("[data-classification=new]").first()).toBeVisible({ timeout: 100_000 });
+  await expect(changes.getByRole("listitem").filter({ has: page.getByRole("heading", { name: /payment/i }) })).toContainText("never agreed");
+  await expect(changes.locator("blockquote, mark").first()).toBeVisible();
+  await noSidewaysScroll(page);
+
+  // The reply has to be read before it can be copied
+  const copyReply = page.getByRole("button", { name: "Copy reply" });
+  await expect(copyReply).toBeDisabled();
+  await page.getByLabel("I have read this reply and want to use it").check();
+  await copyReply.click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("not part of the scope we agreed");
+
+  // Version 2 keeps version 1
+  await changes.getByLabel("The client and I agreed this change").first().check();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Save as version 2" }).click();
+  await expect(page.getByRole("heading", { name: "Agreed scope, version 2" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Scope history" })).toContainText("Version 1");
+
+  // Estimate
+  await tab(page, "Estimate");
+  await page.getByRole("spinbutton", { name: /^Hours for/ }).first().fill("10");
+  await page.getByLabel("Hourly rate").fill("50");
+  await page.getByLabel("Buffer, %").fill("20");
+  await expect(page.getByTestId("total")).toHaveText("USD 600.00");
+  await noSidewaysScroll(page);
+
+  // Export
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download Markdown" }).click()]);
   expect(file.suggestedFilename()).toBe("briefready-draft.md");
+  const text = (await (await file.createReadStream()).toArray()).join("");
+  expect(text).toContain("- Launch on 1 June");
+  expect(text).toContain("## Version 2");
+});
 
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+test("client reviews the shared brief and the answer is recorded", async ({ page, context }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open this example project" }).click();
+  await expect(page.getByText("Example project. Saved in this browser.")).toBeVisible();
+  await tab(page, "Client");
+  await page.getByRole("button", { name: "Create review link" }).click();
+  const link = await page.getByLabel("Review link").inputValue();
 
-  page.once("dialog", (d) => d.dismiss());
-  await page.getByRole("button", { name: "New review" }).click();
-  await expect(timeline).toHaveValue("Launch on 1 June");
-  page.once("dialog", (d) => d.accept());
-  await page.getByRole("button", { name: "New review" }).click();
-  await expect(page.getByLabel("Project request")).toHaveValue("");
+  const client = await context.newPage();
+  const sent: string[] = [];
+  client.on("request", (r) => sent.push(r.url() + (r.postData() ?? "")));
+  await client.goto(link);
+  await expect(client.getByRole("region", { name: "Proposed brief" })).toContainText("To be confirmed");
+  await client.getByLabel("I want changes").check();
+  await client.getByLabel("Your name").fill("Asha");
+  await client.getByLabel("What should change?").fill("Add opening hours");
+  await client.getByRole("button", { name: "Create my response" }).click();
+  const code = await client.getByLabel("Your response code").inputValue();
+  await noSidewaysScroll(client);
+  expect(sent.join()).not.toContain(new URL(link).hash.slice(1, 60));
+
+  await page.getByLabel("Response code").fill("wrong");
+  await page.getByRole("button", { name: "Record response" }).click();
+  await expect(page.getByText("This is not a valid response code.")).toBeVisible();
+  await page.getByLabel("Response code").fill(code);
+  await page.getByRole("button", { name: "Record response" }).click();
+  await expect(page.getByText("Changes requested by Asha")).toBeVisible();
+  await expect(page.getByText("Add opening hours")).toBeVisible();
 });
 
 test("a provider failure keeps the text and can be retried", async ({ page }) => {
-  await page.route("**/api/analyze", (r) => r.fulfill({ status: 503, json: { error: "We couldn't analyse this request right now." } }), { times: 1 });
+  await page.route("**/api/analyze", (r) => r.fulfill({ status: 503, json: { error: "We couldn't analyse this right now." } }), { times: 1 });
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Analyse" })).toBeDisabled();
-  await page.getByLabel("Project request").fill("Build a <b>modern</b> website.");
-  await page.getByRole("button", { name: "Analyse" }).click();
+  await expect(page.getByRole("button", { name: "Analyse request" })).toBeDisabled();
+  await page.getByLabel("Client request").fill("Build a <b>modern</b> website.");
+  await page.getByRole("button", { name: "Analyse request" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "right now" })).toBeVisible();
-  await expect(page.getByLabel("Project request")).toHaveValue("Build a <b>modern</b> website.");
+  await expect(page.getByLabel("Client request")).toHaveValue("Build a <b>modern</b> website.");
   await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("heading", { name: "Scope clarity" })).toBeVisible({ timeout: 100_000 });
+  await tab(page, "Evidence");
   // The pasted markup is shown as text, not rendered.
-  await expect(page.getByRole("region", { name: "Original request" })).toContainText("<b>modern</b>", { timeout: 40_000 });
+  await expect(page.getByRole("region", { name: "Original request" })).toContainText("<b>modern</b>");
 });
 
-test("filters findings by status", async ({ page }) => {
-  await analyseExample(page);
+test("examples fill the box, filters work, projects can be reopened, moved and deleted", async ({ page }) => {
+  await page.goto("/");
+  for (const name of ["Clothing shop", "Consulting firm", "Bakery orders"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    await expect(page.getByLabel("Client request")).not.toHaveValue("");
+  }
+  await noSidewaysScroll(page);
+  await page.getByRole("button", { name: "Open this example project" }).click();
+
+  // Keyboard: arrow keys move between tabs
+  await page.getByRole("tab", { name: "Overview" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Evidence" })).toBeFocused();
   await page.getByLabel("Status").selectOption("missing");
   const findings = page.getByRole("region", { name: "Findings" });
-  await expect(findings.getByRole("heading", { name: /Missing/ })).toBeVisible();
   await expect(findings.getByRole("heading", { name: /Confirmed/ })).toHaveCount(0);
   await expect(findings.locator("blockquote")).toHaveCount(0);
+
+  await page.getByText("More", { exact: true }).click();
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download project file" }).click()]);
+  await page.getByRole("button", { name: "New request" }).click();
+  await page.getByLabel("Import project file").setInputFiles({ name: "p.json", mimeType: "application/json", buffer: Buffer.concat(await (await file.createReadStream()).toArray()) });
+  await expect(page.getByText("Example project. Saved in this browser.")).toBeVisible();
+  await page.getByRole("button", { name: "New request" }).click();
+  const open = page.getByRole("button", { name: "Open Example: clothing shop" });
+  await expect(open).toHaveCount(2);
+  page.once("dialog", (d) => d.dismiss());
+  await page.getByRole("button", { name: "Delete Example: clothing shop" }).first().click();
+  await expect(open).toHaveCount(2);
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Delete Example: clothing shop" }).first().click();
+  await expect(open).toHaveCount(1);
 });
+
+for (const [name, width, height] of [["small phone", 320, 640], ["tablet", 768, 1024], ["laptop", 1366, 768], ["large monitor", 1920, 1080]] as const) {
+  test(`fits a ${name}`, async ({ page }, info) => {
+    test.skip(info.project.name !== "desktop", "Sizes are set here, so one browser project is enough.");
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await noSidewaysScroll(page);
+    await page.getByRole("button", { name: "Open this example project" }).click();
+    for (const t of ["Overview", "Evidence", "Brief", "Client", "Scope changes", "Estimate"]) {
+      await tab(page, t);
+      await noSidewaysScroll(page);
+    }
+  });
+}

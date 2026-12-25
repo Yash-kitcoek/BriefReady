@@ -1,32 +1,58 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { fullText } from "@/lib/export";
-import { MAX_LENGTH, type AnalyzeResponse, type Status } from "@/lib/types";
-import { CopyButton } from "./copy-button";
-import { BriefEditor, ChecklistEditor, ClientQuestions } from "./draft";
-import { Findings, OriginalRequest } from "./findings";
+import { createProject, exampleProject, EXAMPLES, withNewReview } from "@/lib/project";
+import { clearActive, deleteProject, listProjects, loadActive, loadInput, parseProjectFile, saveInput, saveProject } from "@/lib/storage";
+import { AnalyzeResponseSchema, MAX_LENGTH, type AnalyzeResponse, type Project } from "@/lib/types";
+import { ProjectView } from "./project-view";
+import { ErrorNotice, toast, Toaster, Working } from "./ui";
 
-const EXAMPLE = `Hi, we need a modern website for our small consulting business. It should have Home, About and Contact pages, plus a form so visitors can send enquiries. Please make it mobile-friendly. We can share the logo, but we are still preparing the text. Ideally, launch ASAP. Keep it simple.`;
 const OFFLINE = "We couldn't reach BriefReady. Your text is still here, so please try again.";
 
-export function Workspace() {
+export function Workspace({ preview, sections }: { preview: ReactNode; sections: ReactNode }) {
   const [text, setText] = useState("");
-  const [result, setResult] = useState<AnalyzeResponse | null>(null);
-  const [edited, setEdited] = useState(false);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [project, setProject] = useState<Project | null>(null);
+  const [saved, setSaved] = useState<Project[]>([]);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const resultHeading = useRef<HTMLHeadingElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // Browser storage is not available while the page is rendered on the server.
+  useEffect(() => {
+    setProject(loadActive());
+    setText(loadInput());
+    setSaved(listProjects());
+  }, []);
+  useEffect(() => {
+    if (project) setSaveFailed(!saveProject(project));
+  }, [project]);
 
   const length = text.trim().length;
-  const review = result?.review;
 
-  useEffect(() => {
-    document.getElementById("active-evidence")?.scrollIntoView({ block: "center" });
-  }, [activeId]);
+  function type(value: string) {
+    setText(value);
+    saveInput(value);
+  }
 
-  async function analyse(requestText: string) {
+  function open(next: Project) {
+    setProject(next);
+    setError(null);
+    scrollTo(0, 0);
+    setTimeout(() => heading.current?.focus());
+  }
+
+  function close() {
+    clearActive();
+    setProject(null);
+    setError(null);
+    setSaved(listProjects());
+    scrollTo(0, 0);
+  }
+
+  async function analyse(requestText: string, onDone: (r: AnalyzeResponse) => void) {
+    if (loading) return;
     setLoading(true);
     setError(null);
     try {
@@ -36,11 +62,8 @@ export function Workspace() {
         body: JSON.stringify({ requestText }),
       });
       const data = await response.json().catch(() => null);
-      if (!response.ok || !data) return setError(data?.error ?? OFFLINE);
-      setResult(data);
-      setEdited(false);
-      setActiveId(null);
-      setTimeout(() => resultHeading.current?.focus());
+      if (!response.ok) return setError(data?.error ?? OFFLINE);
+      onDone(AnalyzeResponseSchema.parse(data));
     } catch {
       setError(OFFLINE);
     } finally {
@@ -48,146 +71,152 @@ export function Workspace() {
     }
   }
 
+  const start = () => analyse(text, (r) => { type(""); open(createProject(r)); });
+
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (length && length <= MAX_LENGTH && !loading) analyse(text);
+    if (length && length <= MAX_LENGTH) start();
   }
 
   function regenerate() {
-    if (edited && !confirm("Regenerating replaces the current draft, including your edits. Continue?")) return;
-    analyse(result!.originalRequest);
+    if (!project) return;
+    const { draft, review } = project;
+    const edited = draft.message !== null || JSON.stringify([draft.brief, draft.checklist, draft.questions]) !== JSON.stringify([review.brief, review.checklist, review.questions]);
+    if (edited && !confirm("Regenerating replaces the brief, checklist, questions and message, including your edits. Saved scope versions stay. Continue?")) return;
+    analyse(project.originalRequest, (r) => {
+      setProject((p) => p && { ...withNewReview(p, r.review), updatedAt: new Date().toISOString() });
+      toast("New analysis ready.");
+    });
   }
 
-  function newReview() {
-    if (edited && !confirm("Start a new review? This clears the request and your edits.")) return;
-    setResult(null);
-    setText("");
-    setEdited(false);
-    setError(null);
+  function remove(target: Project) {
+    if (!confirm(`Delete "${target.name}" from this browser? This cannot be undone.`)) return;
+    deleteProject(target.id);
+    toast("Project deleted.");
+    close();
   }
 
-  function change(part: Partial<AnalyzeResponse["review"]>) {
-    setEdited(true);
-    setResult((r) => r && { ...r, review: { ...r.review, ...part } });
+  async function importFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    const imported = file && parseProjectFile(await file.text());
+    if (!imported) return setError("This is not a BriefReady project file.");
+    // A new id, so an import never overwrites a saved project.
+    open({ ...imported, id: crypto.randomUUID() });
   }
 
-  function download() {
-    const url = URL.createObjectURL(new Blob([fullText(review!.brief, review!.checklist, review!.questions)], { type: "text/markdown" }));
-    Object.assign(document.createElement("a"), { href: url, download: "briefready-draft.md" }).click();
-    URL.revokeObjectURL(url);
-  }
-
-  const count = (s: Status) => review?.findings.filter((f) => f.status === s).length ?? 0;
-
-  const status = (
-    <>
-      <p role="status" className={loading ? "mt-4 rounded-md bg-desk p-3 motion-safe:animate-pulse" : "sr-only"}>
-        {loading ? "Reviewing explicit details, unclear wording and missing decisions..." : review ? "Review ready." : ""}
-      </p>
-      {error && (
-        <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 rounded-md border border-red-800 bg-red-50 p-3 text-red-900">
-          <p>{error}</p>
-          <button type="button" className="btn text-ink" onClick={() => (result ? regenerate() : analyse(text))}>Try again</button>
-        </div>
-      )}
-    </>
-  );
+  const update = (change: (p: Project) => Project) => setProject((p) => p && { ...change(p), updatedAt: new Date().toISOString() });
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
-      <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 py-3">
-        <p className="text-xl font-semibold tracking-tight">Brief<span className="bg-unclear-mark px-0.5">Ready</span></p>
-        <div className="no-print flex items-center gap-4 text-sm">
-          <a href="#privacy" className="underline underline-offset-2">Privacy</a>
-          {review && <button type="button" className="btn" disabled={loading} onClick={newReview}>New review</button>}
-        </div>
-      </header>
+    <>
+      <div className="mx-auto max-w-6xl px-4 pb-12 sm:px-6 print:hidden">
+        <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 py-3">
+          <p className="text-xl font-semibold tracking-tight">Brief<span className="bg-unclear-mark px-0.5">Ready</span></p>
+          <nav aria-label="Main" className="flex flex-wrap items-center gap-4 text-sm">
+            {!project && <a href="#how-it-works" className="underline underline-offset-2">How it works</a>}
+            <a href="#privacy" className="underline underline-offset-2">Privacy</a>
+            {project && <button type="button" className="btn" disabled={loading} onClick={close}>New request</button>}
+          </nav>
+        </header>
 
-      <main className="space-y-5">
-        {!result ? (
-          <div className="mx-auto max-w-3xl pt-6 sm:pt-12">
-            <h1 className="font-serif text-4xl leading-tight text-balance sm:text-5xl">See what your client actually asked for.</h1>
-            <p className="mt-3 text-lg text-soft">
-              Paste a project request. You get what is confirmed, what is unclear and what is missing, each traced to the client’s own words.
-            </p>
-            <form onSubmit={submit} className="card mt-7">
-              <label htmlFor="request" className="font-medium">Project request</label>
-              <textarea
-                id="request"
-                rows={10}
-                className="field mt-2 min-h-56 max-h-[60vh] font-serif text-lg"
-                placeholder="Paste a project request to create your first brief."
-                value={text}
-                disabled={loading}
-                aria-describedby="request-hint"
-                onChange={(e) => setText(e.target.value)}
-              />
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                <p id="request-hint" className={`text-sm ${length > MAX_LENGTH ? "font-medium text-red-800" : "text-soft"}`}>
-                  {length.toLocaleString("en")} / {MAX_LENGTH.toLocaleString("en")} characters
-                  {length > MAX_LENGTH && ". Please shorten the request."}
-                </p>
-                <div className="flex gap-2">
-                  <button type="button" className="btn" disabled={loading} onClick={() => setText(EXAMPLE)}>Use an example</button>
-                  <button type="submit" className="btn btn-primary" disabled={!length || length > MAX_LENGTH || loading}>
-                    {loading ? "Analysing..." : "Analyse"}
-                  </button>
+        <main className="space-y-10">
+          {project ? (
+            <ProjectView
+              key={project.id}
+              project={project} update={update} heading={heading} saveFailed={saveFailed} loading={loading}
+              error={error} onRegenerate={regenerate} onDelete={() => remove(project)}
+            />
+          ) : (
+            <>
+              <div className="grid items-start gap-x-10 gap-y-8 pt-4 lg:grid-cols-[1.15fr_1fr] lg:pt-10">
+                <div>
+                  <h1 className="font-serif text-4xl leading-tight text-balance sm:text-5xl">Turn vague client requests into clear project scopes.</h1>
+                  <p className="mt-4 text-lg text-soft">
+                    See what your client confirmed, what is unclear and what they left out, before you quote or start building.
+                  </p>
+                  <form onSubmit={submit} className="card mt-6">
+                    <label htmlFor="request" className="font-medium">Client request</label>
+                    <p id="request-help" className="text-sm text-soft">Paste an email, chat message or call notes.</p>
+                    <textarea
+                      id="request"
+                      className="field mt-2 max-h-[60vh] min-h-44 font-serif text-lg"
+                      placeholder="Hi, I need a website for..."
+                      value={text}
+                      disabled={loading}
+                      aria-describedby="request-help request-count"
+                      onChange={(e) => type(e.target.value)}
+                    />
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                      <p id="request-count" className={`text-sm ${length > MAX_LENGTH ? "font-medium text-risk" : "text-soft"}`}>
+                        {length.toLocaleString("en")} / {MAX_LENGTH.toLocaleString("en")} characters
+                        {length > MAX_LENGTH && ". Please shorten the request."}
+                      </p>
+                      <button type="submit" className="btn btn-primary" disabled={!length || length > MAX_LENGTH || loading}>
+                        {loading ? "Analysing..." : "Analyse request"}
+                      </button>
+                    </div>
+                    {length > 0 && length < 60 && !loading && (
+                      <p className="mt-3 text-sm">This request is very short. We can still review it, but expect more unanswered decisions.</p>
+                    )}
+                    {loading && <Working>Reading the request, checking every quote and looking for missing decisions...</Working>}
+                    {error && <ErrorNotice message={error} onRetry={length ? start : undefined} />}
+                    <div className="mt-4 border-t border-line pt-3">
+                      <p className="text-sm font-medium">Try an example</p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {EXAMPLES.map((x) => <button key={x.label} type="button" className="btn" disabled={loading} onClick={() => type(x.text)}>{x.label}</button>)}
+                      </div>
+                    </div>
+                  </form>
+                </div>
+                <div>
+                  {preview}
+                  <button type="button" className="btn mt-3" disabled={loading} onClick={() => open(exampleProject())}>Open this example project</button>
+                  <p className="mt-2 text-sm text-soft">Made with the basic keyword scan. Nothing is sent to our server.</p>
                 </div>
               </div>
-              {length > 0 && length < 60 && !loading && (
-                <p className="mt-3 text-sm">This request is very short. We can still review it, but expect more unanswered decisions.</p>
-              )}
-              {status}
-            </form>
+
+              <section aria-labelledby="saved-heading" className="card">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 id="saved-heading" className="text-lg font-semibold">Your projects</h2>
+                    <p className="text-sm text-soft">Saved in this browser only. Clearing site data removes them.</p>
+                  </div>
+                  <label className="btn focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-pen">
+                    Import project file
+                    <input type="file" accept="application/json,.json" className="sr-only" disabled={loading} onChange={importFile} />
+                  </label>
+                </div>
+                {!saved.length && <p className="mt-4">No saved projects yet. Analyse a request to create one.</p>}
+                <ul className="mt-2 divide-y divide-line">
+                  {saved.map((p) => (
+                    <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                      <div className="min-w-0 flex-1 basis-56">
+                        <p className="font-medium wrap-break-word">{p.name}</p>
+                        <p className="text-sm text-soft">Updated {new Date(p.updatedAt).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" })}</p>
+                      </div>
+                      <div className="flex gap-2">
+                        <button type="button" className="btn" aria-label={`Open ${p.name}`} disabled={loading} onClick={() => open(p)}>Open</button>
+                        <button type="button" className="btn" aria-label={`Delete ${p.name}`} disabled={loading} onClick={() => remove(p)}>Delete</button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+              {sections}
+            </>
+          )}
+        </main>
+
+        <footer id="privacy" className="mt-10 scroll-mt-6 border-t border-line pt-6 text-sm text-soft">
+          <div className="grid gap-6 md:grid-cols-3">
+            <p><strong className="text-ink">Privacy.</strong> Analysing sends your text to our server and, for AI reviews, to Anthropic’s Claude model. BriefReady does not store or log it there. The AI provider may keep it for a limited time under its own policy, so remove confidential details first.</p>
+            <p><strong className="text-ink">Saved projects.</strong> Drafts stay in this browser, unencrypted. Anyone who can use this browser profile can read them. Delete a project here when you no longer need it.</p>
+            <p><strong className="text-ink">Limits.</strong> A checked quote proves the words are in the message, not that they were understood correctly. Read every draft before you share it.</p>
           </div>
-        ) : (
-          <>
-            <div className="card">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <h1 ref={resultHeading} tabIndex={-1} className="font-serif text-2xl outline-none sm:text-3xl">
-                  {count("confirmed")} confirmed, {count("unclear")} unclear, {count("missing")} missing
-                </h1>
-                <div className="no-print flex flex-wrap gap-2">
-                  <CopyButton label="Copy all" text={fullText(result.review.brief, result.review.checklist, result.review.questions)} />
-                  <button type="button" className="btn" onClick={download}>Download Markdown</button>
-                  <button type="button" className="btn" onClick={() => print()}>Print or PDF</button>
-                  <button type="button" className="btn" disabled={loading} onClick={regenerate}>Regenerate draft</button>
-                </div>
-              </div>
-              <p className="mt-2 text-sm text-soft">
-                Review this draft before sharing. BriefReady identifies what the request says and what it leaves open; it does not confirm agreement with the client.
-              </p>
-              {result.review.mode === "basic" && (
-                <p className="mt-3 rounded-md border border-unclear bg-unclear-mark/40 p-3">
-                  <strong>Basic scan, not a full analysis.</strong> The AI provider is not available, so this uses keyword rules. It can miss points and misread context, so check every line against the request.
-                </p>
-              )}
-              {result.review.needsReview.length > 0 && (
-                <p className="mt-3 rounded-md border border-unclear p-3">
-                  <strong>Needs human review.</strong> These points were left out because their quotes could not be found in the request: {result.review.needsReview.join("; ")}.
-                </p>
-              )}
-              {status}
-            </div>
-            <div className="grid items-start gap-5 lg:grid-cols-2">
-              <OriginalRequest text={result.originalRequest} findings={result.review.findings} activeId={activeId} />
-              <Findings findings={result.review.findings} activeId={activeId} onSelect={setActiveId} />
-            </div>
-            <BriefEditor brief={result.review.brief} findings={result.review.findings} onChange={(brief) => change({ brief })} />
-            <ChecklistEditor items={result.review.checklist} onChange={(checklist) => change({ checklist })} />
-            <ClientQuestions questions={result.review.questions} onChange={(questions) => change({ questions })} />
-          </>
-        )}
-      </main>
-
-      <footer id="privacy" className="mt-10 max-w-3xl space-y-2 text-sm text-soft">
-        <p>
-          <strong className="text-ink">Privacy.</strong> When you press Analyse, your text goes to our server and, for AI reviews, to Anthropic’s Claude model. BriefReady does not store or log it, but the AI provider may keep it for a limited time under its own policy. Remove confidential details first.
-        </p>
-        <p>
-          <strong className="text-ink">Limits.</strong> A verified quote proves the words are in the request, not that they were interpreted correctly. One request is reviewed at a time.
-        </p>
-      </footer>
-    </div>
+        </footer>
+      </div>
+      {project && <pre className="hidden font-sans whitespace-pre-wrap print:block">{fullText(project)}</pre>}
+      <Toaster />
+    </>
   );
 }

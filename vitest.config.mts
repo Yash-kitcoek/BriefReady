@@ -9,5 +9,6 @@ export default defineConfig({
       "server-only": "next/dist/compiled/server-only/empty.js",
     },
   },
-  test: { include: ["tests/**/*.test.{ts,tsx}"] },
+  // `npm run eval` measures quality; it is not a pass or fail test.
+  test: { include: [process.env.npm_lifecycle_event === "eval" ? "evals/*.eval.ts" : "tests/**/*.test.{ts,tsx}"] },
 });

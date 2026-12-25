@@ -3,16 +3,19 @@
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-serif: var(--font-newsreader);
-  --color-desk: #e9edf0;
+  --color-desk: #f5f4f0;
   --color-paper: #ffffff;
-  --color-ink: #17252f;
-  --color-soft: #51626e;
-  --color-line: #c8d1d7;
+  --color-ink: #14243a;
+  --color-soft: #515d6b;
+  --color-line: #d9d7ce;
   --color-pen: #1d4ed8;
   --color-confirmed: #14603c;
   --color-confirmed-mark: #c5ecd2;
   --color-unclear: #7d4600;
   --color-unclear-mark: #ffe08f;
+  --color-risk: #a3231f;
+  --color-risk-mark: #fbdcd8;
+  --shadow-card: 0 1px 2px rgb(20 36 58 / 0.05), 0 4px 14px rgb(20 36 58 / 0.04);
 }
 
 html {
@@ -33,17 +36,23 @@ body {
 
 @layer components {
   .btn {
-    @apply inline-flex min-h-10 cursor-pointer items-center justify-center rounded-md border border-line bg-paper px-3.5 text-sm font-medium hover:border-ink disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-10 cursor-pointer items-center justify-center rounded-md border border-line bg-paper px-3.5 text-sm font-medium transition-colors not-disabled:hover:border-ink disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply border-ink bg-ink px-5 text-white hover:bg-pen;
+    @apply border-ink bg-ink px-5 text-white not-disabled:hover:border-pen not-disabled:hover:bg-pen;
+  }
+  .link {
+    @apply min-h-8 cursor-pointer text-left text-sm font-medium text-pen underline underline-offset-2 hover:text-ink;
   }
   .card {
-    @apply rounded-lg border border-line bg-paper p-5 sm:p-6;
+    @apply rounded-lg border border-line bg-paper p-5 shadow-card sm:p-6;
   }
   .field {
-    @apply w-full resize-y rounded-md border border-line bg-paper px-3 py-2 leading-relaxed hover:border-soft;
+    @apply w-full min-w-0 resize-y rounded-md border border-line bg-paper px-3 py-2 leading-relaxed hover:border-soft;
     field-sizing: content;
+  }
+  .notice {
+    @apply rounded-md border border-unclear bg-unclear-mark/30 p-3 text-sm;
   }
 }
 
@@ -51,19 +60,16 @@ body {
   html {
     scroll-behavior: auto;
   }
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 @media print {
   body {
     background: white;
-  }
-  .no-print {
-    display: none !important;
-  }
-  .card,
-  .field {
-    border: 0;
-    padding: 0;
-    resize: none;
   }
 }

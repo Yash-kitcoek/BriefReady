@@ -1,0 +1,78 @@
+# Architecture
+
+```mermaid
+flowchart TD
+  UI[Workspace in the browser] -->|request text| A[POST /api/analyze]
+  UI -->|new message + agreed scope| C[POST /api/compare]
+  A & C --> V[api.ts: type, size, shape, rate limit]
+  V --> P{Usable AI account?}
+  P -->|yes| M[Claude, structured output]
+  P -->|no| B[Keyword rules]
+  M & B --> E[Quote check, context check, grouping]
+  E --> UI
+  UI <--> S[(Browser storage)]
+  UI -->|brief inside the link| R[/review page for the client/]
+  R -->|response code| UI
+```
+
+## Frontend
+
+`page.tsx` renders the landing content on the server and passes it to `Workspace`, the client component that owns the open project. `ProjectView` shows one tab at a time. All rules live in `src/lib`; components only display and edit.
+
+The example on the landing page is produced by the real basic scan at build time.
+
+## Analysis
+
+1. `api.ts` checks content type, size and shape, then the rate limit.
+2. `provider.ts` sends the text to Claude inside a randomly named marker, with a Zod schema for the reply. A reply that does not fit is retried once. All attempts share a 200-second limit.
+3. The model gives each point a **decision**: required, excluded, tentative, conditional, ambiguous, conflicting or unanswered. Code derives the status from it, so the two cannot disagree.
+4. `review.ts` checks the evidence, then builds the brief, checklist and questions. The model writes none of those three.
+
+## Evidence checks
+
+| Check | Result if it fails |
+| --- | --- |
+| The quote is an exact, whole-word part of the request | Left out and listed under "Needs human review" |
+| The words around it do not say "maybe", "if" or "not" | Changed from confirmed to unclear, with the reason shown |
+| A confirmed deadline contains a date or duration | Changed to unclear |
+| Both quotes of a contradiction are real | Changed to ambiguous |
+
+Every position of a repeated quote is highlighted and the page says how often it appears. The context check applies to the model's answers. The basic scan reads the same clause rules (`language.ts`) while it scans.
+
+## Grouping
+
+Each topic in `topics.ts` is either single-answer (deadline, budget, design) or not (deliverables, features). Open findings on a single-answer topic are one decision, so "ASAP" and a missing date cost points once and produce one question. The same item required in one place and excluded in another becomes one conflict.
+
+## Score
+
+`score.ts` starts at 100 and subtracts once per open decision.
+
+| | High | Medium | Low |
+| --- | --- | --- | --- |
+| Missing | 12 | 7 | 3 |
+| Unclear | 5 | 3 | 1 |
+
+Exclusions cost nothing. If nothing is confirmed, the score cannot go above 39; otherwise a message with no requirements could score well. The bands start at 85, 65 and 40.
+
+## Scope changes
+
+A version is a list of included, excluded and undecided items. Undecided items matter: "we may need payments later" is remembered, so a later request for payments is shown as raised earlier but never agreed.
+
+`compare.ts` checks the quote and the scope link of every proposed change, and corrects labels the scope disproves. An item that was never agreed cannot be "already in scope", and an agreed item cannot be "new". Doubtful cases are labelled for the freelancer to decide. Accepted changes create a new version; `nextBaseline` never alters the earlier one.
+
+## Saving
+
+`storage.ts` keeps each project under its own browser storage key and checks it with Zod when it is read. The analysis (`review`) is never edited. Edits live in `draft`. Replace this one file to add a database.
+
+## Client review
+
+The brief is compressed into the part of the link after `#`, which browsers do not send to servers. The client's answer is a code that carries a fingerprint of the brief they saw, so it cannot be recorded against another draft. This needs no database or accounts, but see the limits in [SECURITY.md](SECURITY.md).
+
+## Failures
+
+| Cause | What the user gets |
+| --- | --- |
+| No AI credentials, or the account is refused | Basic result, labelled |
+| Provider down or too slow | Error with retry; the text stays |
+| Reply does not fit the schema twice | Error with retry |
+| Browser cannot save | Warning to download the project file |

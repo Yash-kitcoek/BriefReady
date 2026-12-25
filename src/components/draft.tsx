@@ -1,10 +1,9 @@
 "use client";
 
-import { briefText, checklistText, questionsText, sectionText } from "@/lib/export";
-import type { BriefSection, ChecklistItem, ClientQuestion, Finding } from "@/lib/types";
+import { briefText, checklistText, sectionText } from "@/lib/export";
+import type { BriefSection, ChecklistItem, Finding } from "@/lib/types";
 import { CopyButton } from "./copy-button";
-
-const PRIORITY = { high: "High priority", medium: "Medium priority", low: "Low priority" };
+import { CardHeader } from "./ui";
 
 export function BriefEditor({ brief, findings, onChange }: { brief: BriefSection[]; findings: Finding[]; onChange: (b: BriefSection[]) => void }) {
   const edit = (key: string, index: number, value: string) =>
@@ -13,19 +12,15 @@ export function BriefEditor({ brief, findings, onChange }: { brief: BriefSection
 
   return (
     <section aria-labelledby="brief-heading" className="card">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="brief-heading" className="text-lg font-semibold">Draft brief</h2>
-          <p className="text-sm text-soft">Built from confirmed points only. Every line can be edited.</p>
-        </div>
+      <CardHeader id="brief-heading" title="Draft brief" note="Built from confirmed points only. Every line can be edited. The client has not approved this draft.">
         <CopyButton label="Copy brief" text={briefText(brief)} />
-      </div>
+      </CardHeader>
       <div className="mt-5 divide-y divide-line">
         {brief.map((section) => (
           <div key={section.key} className="grid gap-2 py-4 md:grid-cols-[12rem_1fr] md:gap-5">
             <div className="flex flex-wrap items-center justify-between gap-2 md:flex-col md:items-start md:justify-start">
               <h3 className="font-medium">{section.label}</h3>
-              <CopyButton label={`Copy ${section.label.toLowerCase()}`} text={sectionText(section)} />
+              <CopyButton label="Copy" name={`Copy ${section.label.toLowerCase()}`} text={sectionText(section)} />
             </div>
             <div className="space-y-3">
               {section.fields.map((field, i) => {
@@ -59,14 +54,10 @@ export function ChecklistEditor({ items, onChange }: { items: ChecklistItem[]; o
   const update = (id: string, change: Partial<ChecklistItem>) => onChange(items.map((i) => (i.id === id ? { ...i, ...change } : i)));
   return (
     <section aria-labelledby="checklist-heading" className="card">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="checklist-heading" className="text-lg font-semibold">Deliverables checklist</h2>
-          <p className="text-sm text-soft">Only items the client asked for. Nothing is ticked for you.</p>
-        </div>
+      <CardHeader id="checklist-heading" title="Deliverables checklist" note="Only items the client asked for. Nothing is ticked for you.">
         <CopyButton label="Copy checklist" text={checklistText(items)} />
-      </div>
-      {!items.length && <p className="mt-4">No confirmed deliverables yet. Send the questions below first.</p>}
+      </CardHeader>
+      {!items.length && <p className="mt-4">No confirmed deliverables yet. Send the client your questions first.</p>}
       <ul className="mt-4 space-y-2">
         {items.map((item) => (
           <li key={item.id} className="flex items-center gap-3">
@@ -75,39 +66,6 @@ export function ChecklistEditor({ items, onChange }: { items: ChecklistItem[]; o
           </li>
         ))}
       </ul>
-    </section>
-  );
-}
-
-export function ClientQuestions({ questions, onChange }: { questions: ClientQuestion[]; onChange: (q: ClientQuestion[]) => void }) {
-  return (
-    <section aria-labelledby="questions-heading" className="card">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="questions-heading" className="text-lg font-semibold">Questions for the client</h2>
-          <p className="text-sm text-soft">Most consequential first. BriefReady never sends anything for you.</p>
-        </div>
-        <CopyButton label="Copy all questions" text={questionsText(questions)} />
-      </div>
-      {!questions.length && <p className="mt-4">No open questions.</p>}
-      <ol className="mt-4 space-y-5">
-        {questions.map((q, n) => (
-          <li key={q.id}>
-            <p className="text-sm text-soft"><span className="font-medium text-ink">{n + 1}. {PRIORITY[q.priority]}</span></p>
-            <textarea
-              className="field mt-1"
-              rows={Math.max(1, Math.ceil(q.question.length / 80))}
-              aria-label={`Question ${n + 1}`}
-              value={q.question}
-              onChange={(e) => onChange(questions.map((x) => (x.id === q.id ? { ...x, question: e.target.value } : x)))}
-            />
-            <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm text-soft">Why ask: {q.reason}</p>
-              <CopyButton label="Copy question" text={q.question} />
-            </div>
-          </li>
-        ))}
-      </ol>
     </section>
   );
 }

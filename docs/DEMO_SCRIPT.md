@@ -1,0 +1,30 @@
+# Demo script, 3 minutes
+
+Before you start: open the live site in a clean browser window. If AI is off, the page says "Basic scan". Say so too.
+
+| Time | Do | Say |
+| --- | --- | --- |
+| 0:00 | Show the landing page | "A client writes: I need a modern website, maybe payments later, finish it quickly. If I quote now, I am guessing." |
+| 0:20 | Press **Clothing shop**, then **Analyse request** | "This is a normal client message." |
+| 0:35 | Overview: point at the score, open **How this score was worked out** | "Every point lost is explained. It measures clarity, not success." |
+| 0:55 | On "quickly", press **See the client's words** | "Every claim links to the client's own words, and code checks the quote is really there. Payments are 'being considered', not confirmed." |
+| 1:15 | **Brief** tab | "Only confirmed points get in. The rest says To be confirmed." |
+| 1:30 | **Client** tab: change the tone, remove a question, copy | "Nine open points become one message." |
+| 1:50 | **Scope changes**: press **Save as version 1** | "We agreed. This version never changes." |
+| 2:00 | Paste the message below, press **Compare with scope** | "Two weeks later, this arrives." |
+| 2:15 | Compare the dashboard and payments cards | "The dashboard is brand new. Payments were raised earlier but never agreed. It knows the difference." |
+| 2:35 | Show the reply | "A polite answer, ready to edit. Nothing is sent for me." |
+| 2:50 | Close | "Understand the scope, agree on it, protect it." |
+
+New client message:
+
+> Can we also add an admin dashboard, product inventory and payment integration?
+
+**If the network fails:** press **Open this example project**. It runs in the browser. Only the comparison needs the server.
+
+## Likely questions
+
+- **Why not ChatGPT?** It fills gaps with guesses. Here an unsupported point cannot reach the brief, and the agreed scope is kept and compared.
+- **What if the AI is wrong?** False quotes are left out. Quotes near "maybe", "if" or "not" are marked unclear. It can still misread text, which is why everything can be edited.
+- **How accurate is it?** Give the numbers in [AI_EVALUATION.md](AI_EVALUATION.md), and say they are for the basic scan and a small set.
+- **Is the approval legally binding?** No. It records an answer.

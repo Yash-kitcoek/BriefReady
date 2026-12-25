@@ -88,7 +88,7 @@ export function findVagueTerms(text: string) {
 export function scanTerms(text: string): ProposedFinding[] {
   const found: ProposedFinding[] = [];
   for (const sentence of splitSentences(text)) {
-    if (!isRequest(sentence) && !PAGE_LABEL.test(sentence) && !/\b(no|not|without|maybe|might|if)\b|n['’]t\b/i.test(sentence)) continue;
+    if (!isRequest(sentence) && !PAGE_LABEL.test(sentence) && !/\b(no|not|without|maybe|might|if|keep|remove|drop|cancel|scrap|skip|avoid|exclude)\b|n['’]t\b/i.test(sentence)) continue;
     for (const raw of splitClauses(sentence)) {
       const clause = raw.trim();
       const add = (title: string, topic: Topic, category: Category, start: number, end: number) => {

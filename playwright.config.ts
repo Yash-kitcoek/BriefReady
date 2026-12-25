@@ -7,8 +7,8 @@ export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
   workers: 6,
-  timeout: 45_000,
-  use: { baseURL, channel: "chrome", screenshot: "only-on-failure" },
+  timeout: 120_000,
+  use: { baseURL, actionTimeout: 10_000, channel: "chrome", screenshot: "only-on-failure" },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"], channel: "chrome" } },
     { name: "mobile", use: { ...devices["Pixel 7"], channel: "chrome" } },

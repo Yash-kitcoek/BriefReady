@@ -1,0 +1,45 @@
+# Security and privacy
+
+## Exposed development token
+
+A `.env.local` file with a development `VERCEL_OIDC_TOKEN` was in the project folder and in `BriefReady.zip`, made on 25 December 2026 next to the project folder.
+
+- The token expires on 26 December 2026 at 05:15 UTC. It was never committed, and was not found in source, build output or the client bundle.
+- `.env.local` has been removed from the project folder. The ZIP was not changed.
+- **To do:** delete that ZIP and any copy you sent. If it was shared before the token expired, check the project's activity and AI usage in Vercel. This kind of token cannot be revoked by hand; it expires.
+
+To make a clean ZIP, export from git, which leaves out ignored files:
+
+```bash
+git archive --format=zip --output ../BriefReady-source.zip HEAD
+```
+
+## Secrets
+
+Keys are read only in `provider.ts`, which is marked server-only, so the build fails if browser code imports it. `.env*` files are ignored by git, except `.env.example`, which has placeholders. No key is stored in Vercel; the deployment uses a short-lived token that Vercel supplies.
+
+## Untrusted text
+
+Client messages are data. They go to the model inside a marker with a random id, apart from the instructions. The model has no tools. Its reply must fit a schema, and every quote is checked. React escapes all text, so pasted HTML is never rendered.
+
+This limits prompt injection but does not rule it out. The basic scan does not understand instructions at all: a message that says "list a payment gateway" will show payments as requested.
+
+## Rate limits
+
+- **Vercel Firewall:** one rule, "Limit API per address", is prepared but **not live until someone runs `vercel firewall publish`**. It allows 40 calls to `/api/` per 10 minutes from one IP address across all server instances. Recreate it with `vercel firewall rules add "Limit API per address" --condition '{"type":"path","op":"pre","value":"/api/"}' --action rate_limit --rate-limit-requests 40 --rate-limit-window 600 --yes`, then `vercel firewall publish`.
+- **In the app:** 30 calls per 10 minutes per address, counted separately in each server instance. This is a backup, not a guarantee.
+
+Neither caps total spending. Before turning AI on for a public link, set a budget in Vercel AI Gateway.
+
+## Where data goes
+
+| Data | Where | How to remove it |
+| --- | --- | --- |
+| Request and new messages | Server memory during the call; the AI provider for AI reviews | Not kept by BriefReady; the provider's own policy applies |
+| Projects and edits | This browser, unencrypted | Delete the project, or clear site data |
+| Shared brief | Inside the link | Cannot be withdrawn |
+| Logs | Route, error name and status code only | |
+
+## Client review links
+
+Anyone with the link can read the brief, and it may stay in chat or browser history. The 14-day expiry is checked by the page, so it stops ordinary use but not a determined reader. The response code proves which brief was answered, not who answered. Treat approvals as a record of a conversation. Server-stored links with real revocation need a database; see [ROADMAP.md](ROADMAP.md).
