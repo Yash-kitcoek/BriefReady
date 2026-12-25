@@ -1,38 +1,125 @@
+import { findOffsets } from "./evidence";
+import { readDecision, splitClauses, splitSentences } from "./language";
+import { TOPICS } from "./topics";
 import {
   CATEGORY_LABELS, TBC,
-  type BriefSection, type Category, type Extraction, type Finding, type Review,
+  type BriefSection, type Category, type Decision, type Extraction, type Finding, type ProposedFinding, type Review, type Status,
 } from "./types";
 
-const IMPACT_RANK = { high: 0, medium: 1, low: 2 };
-// Guide section 10: scope, deadline, functionality, content and ownership, acceptance, then the rest.
+export const IMPACT_RANK = { high: 0, medium: 1, low: 2 };
+// Scope, deadline, functionality, content and ownership, acceptance, then the rest.
 const QUESTION_ORDER: Category[] = [
   "deliverable", "timeline", "feature", "content_asset", "responsibility", "acceptance", "constraint", "goal", "other",
 ];
 const BRIEF_ORDER = Object.keys(CATEGORY_LABELS) as Category[];
 
+export const statusOf = (decision: Decision): Status =>
+  decision === "required" || decision === "excluded" ? "confirmed" : decision === "unanswered" ? "missing" : "unclear";
+
+const normalise = (s: string) =>
+  s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter((w) => w && !["a", "an", "the", "page", "section", "feature"].includes(w)).join(" ");
+
+/** A real quote can still be misread. Compare the model's decision with the words around the quote. The basic scan already reads them. */
+function checkContext(item: ProposedFinding, quote: string, text: string): { decision: Decision; caution: string | null } {
+  const keep = { decision: item.decision, caution: null };
+  if (item.decision !== "required") return keep;
+
+  if (item.topic === "deadline" && !/\d|\b(one|two|three|four|five|six|week|month|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|christmas|easter|diwali)\b/i.test(quote))
+    return { decision: "ambiguous", caution: "Marked unclear because the quote has no date or duration." };
+
+  // Read from both ends of the quote, so a "maybe" or "later" inside it counts too.
+  const reads = splitSentences(text).flatMap(splitClauses).filter((c) => c.includes(quote)).map((c) => {
+    const start = c.indexOf(quote);
+    const end = start + quote.length;
+    return [readDecision(c, start, start), readDecision(c, end, end)].find((d) => d && d !== "required") ?? "required";
+  });
+  if (!reads.length || reads.includes("required")) return keep;
+  const read = reads[0];
+  if (read === "tentative") return { decision: "tentative", caution: "Marked unclear because the wording around the quote is tentative." };
+  if (read === "conditional") return { decision: "conditional", caution: "Marked unclear because the client attached a condition." };
+  if (read === "excluded") return { decision: "ambiguous", caution: "Marked unclear because the wording around the quote is negative." };
+  return keep;
+}
+
 /** Splits proposals into findings with verified quotes and titles whose quote is not in the request. */
-export function verifyEvidence(proposed: Extraction["findings"], requestText: string) {
+export function verifyEvidence(proposed: Extraction["findings"], requestText: string, mode: Review["mode"]) {
   const findings: Finding[] = [];
   const needsReview: string[] = [];
-  const seen = new Set<string>();
 
   for (const item of proposed) {
-    const quote = item.status === "missing" ? null : (item.evidenceQuote?.trim() ?? "");
-    if (quote !== null && (!quote || !requestText.includes(quote))) {
-      needsReview.push(item.title);
-      continue;
+    let offsets: number[] = [];
+    let quote: string | null = null;
+    let conflictQuote: string | null = null;
+    let { decision } = item;
+    let caution: string | null = null;
+
+    if (decision !== "unanswered") {
+      quote = item.evidenceQuote?.trim() ?? "";
+      offsets = findOffsets(requestText, quote);
+      if (!offsets.length) {
+        needsReview.push(item.title);
+        continue;
+      }
+      if (decision === "conflicting") {
+        conflictQuote = item.conflictQuote?.trim() || null;
+        if (!conflictQuote || conflictQuote === quote || !findOffsets(requestText, conflictQuote).length) {
+          conflictQuote = null;
+          decision = "ambiguous";
+          caution = "Marked unclear because a second, contradicting quote could not be verified.";
+        }
+      } else if (mode === "ai") ({ decision, caution } = checkContext(item, quote, requestText));
     }
-    const key = [item.status, item.category, item.title.trim().toLowerCase(), quote].join("|");
-    if (seen.has(key)) continue;
-    seen.add(key);
-    findings.push({ ...item, evidenceQuote: quote, id: `f${findings.length + 1}` });
+
+    const status = statusOf(decision);
+    // Confirmed points are separate facts; open points on a single-answer topic are one decision.
+    const decisionKey = TOPICS[item.topic].single && status !== "confirmed" ? item.topic : `${item.topic}:${normalise(item.title)}`;
+    if (findings.some((f) => f.decisionKey === decisionKey && f.decision === decision && (f.evidenceQuote === quote || status === "confirmed"))) continue;
+    findings.push({
+      ...item, decision, status, decisionKey, caution, evidenceQuote: quote, conflictQuote, offsets,
+      question: status === "confirmed" ? null : item.question?.trim() || `Could you clarify: ${item.title}?`,
+      whyItMatters: status === "confirmed" ? null : item.whyItMatters?.trim() || TOPICS[item.topic].why,
+      ifUnresolved: status === "confirmed" ? null : item.ifUnresolved?.trim() || TOPICS[item.topic].risk,
+      id: "",
+    });
   }
-  return { findings, needsReview };
+
+  const resolved = mergeConflicts(findings);
+  // "ASAP" already raises the delivery date, so a second "no delivery date" finding adds nothing.
+  const kept = resolved.filter((f) => f.status !== "missing" || !resolved.some((o) => o.status === "unclear" && o.decisionKey === f.decisionKey));
+  return { findings: kept.map((f, i) => ({ ...f, id: `f${i + 1}` })), needsReview };
+}
+
+/** The same thing both required and excluded is a contradiction, not two facts. */
+function mergeConflicts(findings: Finding[]): Finding[] {
+  const dropped = new Set<Finding>();
+  const merged = findings.map((f): Finding => {
+    if (f.decision !== "required") return f;
+    const denial = findings.find((o) => o.decision === "excluded" && o.decisionKey === f.decisionKey);
+    if (!denial) return f;
+    dropped.add(denial);
+    return {
+      ...f, decision: "conflicting", status: "unclear", impact: "high", conflictQuote: denial.evidenceQuote,
+      detail: "The request asks for this in one place and rules it out in another.",
+      whyItMatters: TOPICS[f.topic].why, ifUnresolved: TOPICS[f.topic].risk,
+      question: `Your message both asks for and rules out "${f.title}". Which one is right?`,
+    };
+  });
+  return merged.filter((f) => !dropped.has(f));
+}
+
+export const byPriority = (a: Finding, b: Finding) =>
+  IMPACT_RANK[a.impact] - IMPACT_RANK[b.impact] || QUESTION_ORDER.indexOf(a.category) - QUESTION_ORDER.indexOf(b.category);
+
+/** Open findings, most consequential first, one group per underlying decision. */
+export function openDecisions(findings: Finding[]): Finding[][] {
+  const groups = Map.groupBy(findings.filter((f) => f.status !== "confirmed").sort(byPriority), (f) => f.decisionKey);
+  return [...groups.values()];
 }
 
 function buildBrief(findings: Finding[]): BriefSection[] {
-  const confirmed = findings.filter((f) => f.status === "confirmed");
-  const scope = confirmed.filter((f) => ["goal", "deliverable", "feature"].includes(f.category));
+  const required = findings.filter((f) => f.decision === "required");
+  const excluded = findings.filter((f) => f.decision === "excluded");
+  const scope = required.filter((f) => ["goal", "deliverable", "feature"].includes(f.category));
   const summary: BriefSection = {
     key: "summary",
     label: "Project summary",
@@ -46,70 +133,43 @@ function buildBrief(findings: Finding[]): BriefSection[] {
         : { value: "Project scope to be confirmed.", state: "to_confirm", sourceFindingIds: [] },
     ],
   };
+  // The client's own words go in the brief, so a loose title cannot change what was agreed.
+  const line = (f: Finding) => ({ value: `${f.title}: "${f.evidenceQuote}"`, state: "confirmed" as const, sourceFindingIds: [f.id] });
 
   const sections = BRIEF_ORDER.map((category): BriefSection => {
-    const mine = confirmed.filter((f) => f.category === category);
+    const mine = required.filter((f) => f.category === category);
     return {
       key: category,
       label: CATEGORY_LABELS[category],
       fields: mine.length
-        ? mine.map((f) => ({
-            // The client's own words go in the brief, so a loose title cannot change what was agreed.
-            value: `${f.title}: "${f.evidenceQuote}"`,
-            state: "confirmed",
-            sourceFindingIds: [f.id],
-          }))
+        ? mine.map(line)
         : [{
             value: TBC,
             state: "to_confirm",
-            sourceFindingIds: findings.filter((f) => f.category === category).map((f) => f.id),
+            sourceFindingIds: findings.filter((f) => f.category === category && f.status !== "confirmed").map((f) => f.id),
           }],
     };
   }).filter((s) => s.key !== "other" || s.fields[0].state === "confirmed");
 
+  if (excluded.length) sections.push({ key: "excluded", label: "Not included", fields: excluded.map(line) });
   return [summary, ...sections];
 }
 
 export function buildReview(extraction: Extraction, requestText: string, mode: Review["mode"]): Review {
-  const { findings, needsReview } = verifyEvidence(extraction.findings, requestText);
+  const { findings, needsReview } = verifyEvidence(extraction.findings, requestText, mode);
 
-  const questions = findings
-    .filter((f) => f.status !== "confirmed")
-    .sort(
-      (a, b) =>
-        IMPACT_RANK[a.impact] - IMPACT_RANK[b.impact] ||
-        QUESTION_ORDER.indexOf(a.category) - QUESTION_ORDER.indexOf(b.category),
-    )
-    .map((f, i) => ({
-      id: `q${i + 1}`,
-      priority: f.impact,
-      question: f.question?.trim() || `Could you clarify: ${f.title}?`,
-      reason: f.detail,
-      relatedFindingIds: [f.id],
-    }));
+  const questions = openDecisions(findings).map((group, i) => ({
+    id: `q${i + 1}`,
+    priority: group[0].impact,
+    category: group[0].category,
+    question: group[0].question!,
+    reason: group[0].whyItMatters!,
+    relatedFindingIds: group.map((f) => f.id),
+  }));
 
   const checklist = findings
-    .filter((f) => f.status === "confirmed" && (f.category === "deliverable" || f.category === "feature"))
+    .filter((f) => f.decision === "required" && (f.category === "deliverable" || f.category === "feature"))
     .map((f, i) => ({ id: `c${i + 1}`, text: f.title, sourceFindingIds: [f.id], checked: false }));
 
   return { mode, findings, needsReview, brief: buildBrief(findings), checklist, questions };
-}
-
-export type Segment = { text: string; findingIds: string[]; status: "confirmed" | "unclear" | null };
-
-/** Cuts the request at every quote boundary so overlapping quotes can all be highlighted. */
-export function segmentRequest(text: string, findings: Finding[]): Segment[] {
-  const ranges = findings.flatMap((f) => {
-    const start = f.evidenceQuote ? text.indexOf(f.evidenceQuote) : -1;
-    return start < 0 ? [] : [{ id: f.id, status: f.status, start, end: start + f.evidenceQuote!.length }];
-  });
-  const cuts = [...new Set([0, text.length, ...ranges.flatMap((r) => [r.start, r.end])])].sort((a, b) => a - b);
-  return cuts.slice(0, -1).map((start, i) => {
-    const covering = ranges.filter((r) => r.start <= start && r.end >= cuts[i + 1]);
-    return {
-      text: text.slice(start, cuts[i + 1]),
-      findingIds: covering.map((r) => r.id),
-      status: !covering.length ? null : covering.some((r) => r.status === "unclear") ? "unclear" : "confirmed",
-    };
-  });
 }

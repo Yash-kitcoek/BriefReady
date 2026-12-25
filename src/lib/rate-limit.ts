@@ -1,8 +1,8 @@
 const WINDOW_MS = 10 * 60_000;
-const LIMIT = 15;
+const LIMIT = 30;
 const hits = new Map<string, number[]>();
 
-// shortcut: counts per server instance, move to a Vercel Firewall rate-limit rule if the endpoint is abused.
+// shortcut: counts per server instance only, backed by the Vercel Firewall rule in docs/SECURITY.md. Use a shared store if that rule goes.
 export function isRateLimited(ip: string, now = Date.now()) {
   if (hits.size > 5_000) hits.clear();
   const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);

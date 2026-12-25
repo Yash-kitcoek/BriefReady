@@ -41,12 +41,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-.vercel
-.env*
-!.env.example
 
 # playwright
 /test-results/
 /playwright-report/
 
-.env*
+evals/last-run.txt
