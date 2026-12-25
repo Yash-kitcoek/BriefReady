@@ -29,6 +29,8 @@ It also has an estimate built from your own hours and rate, Markdown export, pri
 Needs Node.js 22 or newer.
 
 ```bash
+git clone https://github.com/Yash-kitcoek/BriefReady.git
+cd BriefReady
 npm install
 npm run dev
 ```

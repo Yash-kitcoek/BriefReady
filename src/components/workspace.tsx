@@ -214,6 +214,7 @@ export function Workspace({ preview, sections }: { preview: ReactNode; sections:
             <p><strong className="text-ink">Saved projects.</strong> Drafts stay in this browser, unencrypted. Anyone who can use this browser profile can read them. Delete a project here when you no longer need it.</p>
             <p><strong className="text-ink">Limits.</strong> A checked quote proves the words are in the message, not that they were understood correctly. Read every draft before you share it.</p>
           </div>
+          <p className="mt-6"><a href="https://github.com/Yash-kitcoek/BriefReady" className="underline underline-offset-2">Source code on GitHub</a></p>
         </footer>
       </div>
       {project && <pre className="hidden font-sans whitespace-pre-wrap print:block">{fullText(project)}</pre>}
