@@ -26,7 +26,7 @@ This limits prompt injection but does not rule it out. The basic scan does not u
 
 ## Rate limits
 
-- **Vercel Firewall:** one rule, "Limit API per address", live since 25 December 2026, allows 40 calls to `/api/` per 10 minutes from one IP address across all server instances. Recreate it with `vercel firewall rules add "Limit API per address" --condition '{"type":"path","op":"pre","value":"/api/"}' --action rate_limit --rate-limit-requests 40 --rate-limit-window 600 --yes`, then `vercel firewall publish`.
+- **Vercel Firewall:** one rule, "Limit API per address", live since 25 December 2026, allows 40 calls to `/api/` per 10 minutes from one IP address, before a call reaches the app. Recreate it with `vercel firewall rules add "Limit API per address" --condition '{"type":"path","op":"pre","value":"/api/"}' --action rate_limit --rate-limit-requests 40 --rate-limit-window 600 --yes`, then `vercel firewall publish`.
 - **In the app:** 30 calls per 10 minutes per address, counted separately in each server instance. This is a backup, not a guarantee.
 
 Neither caps total spending. Before turning AI on for a public link, set a budget in Vercel AI Gateway.
