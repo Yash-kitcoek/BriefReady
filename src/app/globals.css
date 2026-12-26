@@ -15,12 +15,15 @@
   --color-unclear-mark: #ffe08f;
   --color-risk: #a3231f;
   --color-risk-mark: #fbdcd8;
+  --shadow-float: 0 2px 4px rgb(20 36 58 / 0.05), 0 18px 40px -12px rgb(20 36 58 / 0.18);
   --shadow-card: 0 1px 2px rgb(20 36 58 / 0.05), 0 4px 14px rgb(20 36 58 / 0.04);
 }
 
 html {
   color-scheme: light;
   scroll-behavior: smooth;
+  scroll-padding-top: 6.5rem;
+  interpolate-size: allow-keywords;
 }
 
 body {
@@ -36,24 +39,114 @@ body {
 
 @layer components {
   .btn {
-    @apply inline-flex min-h-10 cursor-pointer items-center justify-center rounded-md border border-line bg-paper px-3.5 text-sm font-medium transition-colors not-disabled:hover:border-ink disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-10 cursor-pointer items-center justify-center rounded-lg border border-line bg-paper px-3.5 text-sm font-medium transition duration-200 not-disabled:hover:-translate-y-0.5 not-disabled:hover:shadow-card not-disabled:active:translate-y-0 not-disabled:hover:border-ink disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
     @apply border-ink bg-ink px-5 text-white not-disabled:hover:border-pen not-disabled:hover:bg-pen;
+  }
+  .btn-lg {
+    @apply min-h-13 rounded-xl px-7 text-lg;
+  }
+  .nav-link {
+    @apply underline decoration-transparent decoration-3 underline-offset-8 transition hover:decoration-unclear-mark;
   }
   .link {
     @apply min-h-8 cursor-pointer text-left text-sm font-medium text-pen underline underline-offset-2 hover:text-ink;
   }
   .card {
-    @apply rounded-lg border border-line bg-paper p-5 shadow-card sm:p-6;
+    @apply rounded-2xl border border-line bg-paper p-5 shadow-card sm:p-6;
   }
   .field {
-    @apply w-full min-w-0 resize-y rounded-md border border-line bg-paper px-3 py-2 leading-relaxed hover:border-soft;
+    @apply w-full min-w-0 resize-y rounded-lg border border-line bg-paper px-3 py-2 leading-relaxed hover:border-soft;
     field-sizing: content;
   }
   .notice {
     @apply rounded-md border border-unclear bg-unclear-mark/30 p-3 text-sm;
   }
+}
+
+.marked {
+  @apply box-decoration-clone rounded-sm px-[0.12em];
+}
+
+/* Extra polish. Without support, or with reduced motion, everything is simply visible and still. */
+@media (prefers-reduced-motion: no-preference) {
+  .sweep {
+    background-image: linear-gradient(currentColor, currentColor);
+    background-color: transparent;
+    background-repeat: no-repeat;
+    animation: sweep 0.7s ease-out both;
+  }
+  .sweep.bg-confirmed-mark {
+    background-image: linear-gradient(var(--color-confirmed-mark), var(--color-confirmed-mark));
+  }
+  .sweep.bg-unclear-mark {
+    background-image: linear-gradient(var(--color-unclear-mark), var(--color-unclear-mark));
+  }
+  .chip {
+    animation: float 5s ease-in-out infinite alternate;
+  }
+  .panel-in {
+    animation: rise 0.35s ease-out both;
+  }
+  .accordion::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size 0.3s ease, content-visibility 0.3s allow-discrete;
+  }
+  .accordion[open]::details-content {
+    block-size: auto;
+  }
+  .accordion .sign {
+    transition: rotate 0.3s ease;
+  }
+  .tilt .stack {
+    transform: perspective(1100px) rotateY(calc(-5deg + var(--x, 0) * 14deg)) rotateX(calc(2deg - var(--y, 0) * 10deg));
+    transition: transform 0.35s ease-out;
+  }
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+  }
+}
+
+.accordion .sign {
+  @apply shrink-0;
+}
+.accordion[open] .sign {
+  rotate: 45deg;
+}
+.accordion summary::-webkit-details-marker {
+  display: none;
+}
+
+.scroll-progress {
+  scale: 0 1;
+}
+@supports (animation-timeline: scroll()) {
+  .scroll-progress {
+    animation: grow linear both;
+    animation-timeline: scroll(root);
+  }
+}
+
+@keyframes sweep {
+  from { background-size: 0% 100%; }
+  to { background-size: 100% 100%; }
+}
+@keyframes float {
+  from { translate: 0 -6px; }
+  to { translate: 0 6px; }
+}
+@keyframes rise {
+  from { opacity: 0; translate: 0 2rem; }
+}
+@keyframes grow {
+  from { scale: 0 1; }
+  to { scale: 1 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

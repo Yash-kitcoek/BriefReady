@@ -25,7 +25,7 @@ export function Toaster() {
 }
 
 /** A sidebar on wide screens, a row above the content on small ones. Both arrow directions work, so it suits either. */
-export function Tabs<T extends string>({ tabs, active, onChange, children }: { tabs: { key: T; label: string }[]; active: T; onChange: (key: T) => void; children: ReactNode }) {
+export function Tabs<T extends string>({ tabs, active, onChange, children, label, pill }: { tabs: { key: T; label: string }[]; active: T; onChange: (key: T) => void; children: ReactNode; label: string; pill?: boolean }) {
   const list = useRef<HTMLDivElement>(null);
 
   function onKeyDown(e: KeyboardEvent) {
@@ -39,8 +39,8 @@ export function Tabs<T extends string>({ tabs, active, onChange, children }: { t
   }
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-8">
-      <div ref={list} role="tablist" aria-label="Project sections" onKeyDown={onKeyDown} className="flex flex-wrap gap-x-1 border-b border-line lg:sticky lg:top-4 lg:flex-col lg:gap-y-1 lg:border-b-0">
+    <div className={pill ? "" : "grid items-start gap-5 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-7"}>
+      <div ref={list} role="tablist" aria-label={label} onKeyDown={onKeyDown} className={`flex flex-wrap gap-1 rounded-2xl border border-line bg-paper p-1.5 shadow-card ${pill ? "w-fit" : "lg:sticky lg:top-24 lg:flex-col"}`}>
         {tabs.map((t) => (
           <button
             key={t.key}
@@ -51,13 +51,13 @@ export function Tabs<T extends string>({ tabs, active, onChange, children }: { t
             aria-controls="tab-panel"
             tabIndex={active === t.key ? 0 : -1}
             onClick={() => onChange(t.key)}
-            className={`-mb-px min-h-11 cursor-pointer border-b-3 px-3 text-sm font-medium sm:px-4 lg:mb-0 lg:rounded-r-md lg:border-b-0 lg:border-l-3 lg:text-left lg:text-base ${active === t.key ? "border-ink text-ink lg:bg-paper" : "border-transparent text-soft hover:border-line hover:text-ink"}`}
+            className={`min-h-11 cursor-pointer rounded-xl px-3.5 text-sm font-medium transition-colors duration-200 sm:px-4 sm:text-base ${pill ? "" : "lg:text-left"} ${active === t.key ? "bg-ink text-white" : "text-soft hover:bg-desk hover:text-ink"}`}
           >
             {t.label}
           </button>
         ))}
       </div>
-      <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${active}`} className="min-w-0 space-y-5">{children}</div>
+      <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${active}`} className={`min-w-0 ${pill ? "mt-4" : ""}`}><div key={active} className="panel-in space-y-5">{children}</div></div>
     </div>
   );
 }

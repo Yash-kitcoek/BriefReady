@@ -26,7 +26,7 @@ export function ClientTab({ project, update }: { project: Project; update: Updat
     <>
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <Questions questions={questions} onChange={(q) => draft({ questions: q })} edited={message !== null} />
-        <section aria-labelledby="message-heading" className="card lg:sticky lg:top-4">
+        <section aria-labelledby="message-heading" className="card lg:sticky lg:top-24">
           <CardHeader id="message-heading" title="Message to the client" note="BriefReady never sends anything. Copy it into your own email or chat." />
           <fieldset className="mt-4">
             <legend className="text-sm font-medium">Tone</legend>

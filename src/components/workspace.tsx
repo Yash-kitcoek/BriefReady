@@ -7,8 +7,8 @@ import { fullText } from "@/lib/export";
 import { createProject, exampleProject, EXAMPLES, withNewReview } from "@/lib/project";
 import { clearActive, deleteProject, listProjects, loadActive, loadInput, parseProjectFile, saveInput, saveProject } from "@/lib/storage";
 import { AnalyzeResponseSchema, MAX_LENGTH, type AnalyzeResponse, type Project } from "@/lib/types";
-import { Logo } from "./logo";
 import { ProjectView } from "./project-view";
+import { SiteHeader } from "./site-header";
 import { ErrorNotice, toast, Toaster, Working } from "./ui";
 
 const OFFLINE = "We couldn't reach BriefReady. Your text is still here, so please try again.";
@@ -116,17 +116,14 @@ export function Workspace() {
 
   return (
     <>
-      <div className={`mx-auto px-4 pb-12 sm:px-6 print:hidden ${project ? "max-w-7xl" : "max-w-6xl"}`}>
-        <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 py-3">
-          <Logo />
-          <nav aria-label="Main" className="flex flex-wrap items-center gap-4 text-sm">
-            {!project && <Link href="/#how-it-works" className="underline underline-offset-2">How it works</Link>}
-            <a href="#privacy" className="underline underline-offset-2">Privacy</a>
+      <div className="mx-auto max-w-7xl px-4 pb-12 sm:px-6 lg:px-8 print:hidden">
+        <SiteHeader>
+            {!project && <Link href="/#how-it-works" className="nav-link">How it works</Link>}
+            <a href="#privacy" className="nav-link">Privacy</a>
             {project && <button type="button" className="btn" disabled={busy} onClick={close}>New request</button>}
-          </nav>
-        </header>
+        </SiteHeader>
 
-        <main className="space-y-10">
+        <main className="mt-6 space-y-10">
           {project ? (
             <ProjectView
               key={project.id}
@@ -137,7 +134,7 @@ export function Workspace() {
             <>
               <div className="grid items-start gap-x-10 gap-y-8 pt-4 lg:grid-cols-[1.15fr_1fr] lg:pt-10">
                 <div>
-                  <h1 className="font-serif text-4xl leading-tight text-balance sm:text-5xl">Paste a client request</h1>
+                  <h1 className="font-serif text-[clamp(2.4rem,1.6rem+3vw,4rem)] leading-tight text-balance">Paste a client request</h1>
                   <p className="mt-4 text-lg text-soft">
                     You will see what the client confirmed, what is unclear and what they left out.
                   </p>

@@ -214,11 +214,19 @@ test("the firewall's own 429 reply is shown as a message", async ({ page }) => {
 test("the home page explains the app and Open app leads to it", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("clear project scopes");
-  for (const name of ["Overview", "Evidence", "Brief", "Client", "Scope changes", "Estimate"]) await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
-  for (const image of await page.getByRole("img").all()) {
-    await image.scrollIntoViewIfNeeded();
+  for (const name of ["Overview", "Evidence", "Brief", "Client", "Scope changes", "Estimate"]) {
+    await tab(page, name);
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+    const image = page.getByRole("tabpanel").getByRole("img");
     await expect.poll(() => image.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThan(0);
   }
+  await page.getByText("Can it be wrong?").click();
+  await expect(page.getByText("A real quote can still be misunderstood")).toBeVisible();
+  await expect(page.getByText("You do not need an account either")).toBeHidden();
+  const lastStep = page.getByRole("heading", { name: /Protect the scope/ });
+  await lastStep.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
+  await expect(page.getByText("Two weeks later, the client writes").filter({ visible: true })).toBeInViewport();
+  await noSidewaysScroll(page);
   await page.getByRole("banner").getByRole("link", { name: "Open app" }).click();
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByLabel("Client request")).toBeEnabled();

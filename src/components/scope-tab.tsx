@@ -191,7 +191,7 @@ function Changes({ review, current, update }: { review: ChangeReview; current: B
           : <button type="button" className="btn mt-4" disabled={!accepted.length} onClick={saveVersion}>Save as version {current.version + 1}</button>)}
       </section>
 
-      <section aria-labelledby="reply-heading" className="card lg:sticky lg:top-4">
+      <section aria-labelledby="reply-heading" className="card lg:sticky lg:top-24">
         <CardHeader id="reply-heading" title="Reply to the client" note="Follows the labels until you edit it." />
         <textarea className="field mt-3 min-h-60" rows={12} aria-label="Reply to the client" value={reply} onChange={(e) => { setApproved(false); edit((r) => ({ ...r, reply: e.target.value })); }} />
         <label className="mt-3 flex min-h-8 cursor-pointer items-center gap-2">

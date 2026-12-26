@@ -48,7 +48,7 @@ export function EstimateTab({ project, update }: { project: Project; update: Upd
           </>
         )}
       </section>
-      <section aria-labelledby="estimate-heading" className="card lg:sticky lg:top-4">
+      <section aria-labelledby="estimate-heading" className="card lg:sticky lg:top-24">
         <CardHeader id="estimate-heading" title="Estimate" note="A working estimate, not a guaranteed price." />
         <div className="mt-4 grid grid-cols-2 gap-4">
           <label className="block text-sm">

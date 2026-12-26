@@ -1,34 +1,40 @@
-import Image from "next/image";
 import Link from "next/link";
-import overviewShot from "@/assets/overview.png";
-import scopeShot from "@/assets/scope-changes.png";
+import brief from "@/assets/brief.png";
+import client from "@/assets/client.png";
+import estimate from "@/assets/estimate.png";
+import evidence from "@/assets/evidence.png";
+import overview from "@/assets/overview.png";
+import scopeChanges from "@/assets/scope-changes.png";
+import { basicCompare, CLASSIFICATION_LABELS, scopeFromFindings, verifyChanges } from "@/lib/compare";
 import { segment } from "@/lib/evidence";
 import { MARK, rangesOf, TONE_ORDER } from "@/lib/highlight";
-import { exampleReview } from "@/lib/project";
+import { clarificationMessage } from "@/lib/messages";
+import { EXAMPLE_CHANGE, exampleReview } from "@/lib/project";
 import { openDecisions } from "@/lib/review";
 import { scoreScope } from "@/lib/score";
-import { Logo } from "./logo";
+import { Explorer, Steps, Tilt } from "./home-motion";
+import { SiteHeader } from "./site-header";
 
-const STAGES = [
-  { name: "Understand the scope", text: "Paste an email, chat message or call notes. Every point is marked confirmed, unclear or missing, and a score shows how much is still open." },
-  { name: "Agree on the scope", text: "Send the open questions as one message. Then share the edited brief and record whether the client approves it or asks for changes." },
-  { name: "Protect the scope", text: "Save what you agreed as a version that never changes. Paste each new client message to see what is new, changed or already covered." },
-];
+// Everything shown as an example below comes from the real scan and comparison, not from written samples.
+const { originalRequest, review } = exampleReview();
+const { score, label } = scoreScope(review.findings);
+const scope = scopeFromFindings(review.findings);
+const { changes } = verifyChanges(basicCompare(EXAMPLE_CHANGE, scope), scope, EXAMPLE_CHANGE, "basic");
 
 const PARTS = [
-  { name: "Overview", text: "A clarity score from 0 to 100 with its full working, and the decisions to settle first. Each one says why it matters, what could go wrong and what to ask." },
-  { name: "Evidence", text: "The original message with the client’s exact words highlighted beside every finding. It tells “we need login” from “we might need login”, “only if” and “no login”." },
-  { name: "Brief", text: "An editable project brief and checklist, built only from confirmed points. Whatever the client did not settle says “To be confirmed”." },
-  { name: "Client", text: "Questions sorted into critical, important and optional, turned into one message in a professional, friendly or concise tone. You can also share the brief for the client to approve or question." },
-  { name: "Scope changes", text: "A new message compared with the agreed scope, with evidence, possible impact and a polite reply to edit. Every agreed version stays in the history." },
-  { name: "Estimate", text: "Your own hours, rate, buffer and expenses, added up. Unsettled work is listed separately and never priced." },
+  { name: "Overview", image: overview, alt: "Overview with a clarity score of 50 out of 100 and the first decision to settle.", text: "See how clear the project is, and what to settle first.", points: ["A score from 0 to 100 with its full working", "Why each gap matters and what could go wrong", "The question to ask"] },
+  { name: "Evidence", image: evidence, alt: "Evidence with the client's message highlighted beside the findings.", text: "The client’s exact words, highlighted beside every finding.", points: ["Tells “we need login” from “we might need login”", "Notices “only if” and “no login”", "Shows when a client contradicts themselves"] },
+  { name: "Brief", image: brief, alt: "The editable draft brief, with open lines marked To be confirmed.", text: "A project brief built only from confirmed points.", points: ["Every line can be edited", "Open points say “To be confirmed”", "A checklist of what was asked for"] },
+  { name: "Client", image: client, alt: "Questions for the client beside a message ready to copy.", text: "Open questions, turned into one message.", points: ["Professional, friendly or concise", "Critical questions come first", "A link for the client to approve or question the brief"] },
+  { name: "Scope changes", image: scopeChanges, alt: "Three new requests marked New beside a drafted reply.", text: "Every new message, compared with what you agreed.", points: ["New, modified, removed or already covered", "A polite reply to edit", "Every agreed version stays in the history"] },
+  { name: "Estimate", image: estimate, alt: "The estimate, with hours for confirmed work and a list of work left out.", text: "Your own hours and rate, added up.", points: ["Buffer and expenses included", "Unsettled work is listed, never priced", "Ready to copy"] },
 ];
 
 const CHECKS = [
-  "Every quote must be in the client’s message, word for word. If it is not, the point is left out.",
-  "A “maybe”, an “if” or a “not” near the quote stops it from counting as confirmed.",
-  "Text that tries to give orders to the AI is left out and flagged.",
-  "If the AI is unavailable, a simpler keyword scan answers, and the page says so.",
+  { title: "Word for word", text: "Every quote must be in the client’s message. If it is not, the point is left out." },
+  { title: "Maybe is not yes", text: "A “maybe”, an “if” or a “not” near the quote stops it from counting as confirmed." },
+  { title: "Orders are ignored", text: "Text that tries to tell the AI what to do is left out and flagged." },
+  { title: "Honest when AI is off", text: "A simpler keyword scan answers instead, and the page says so." },
 ];
 
 const FACTS = [
@@ -39,128 +45,171 @@ const FACTS = [
   { q: "Can it be wrong?", a: "Yes. A real quote can still be misunderstood, so read every draft before you share it. It works best in English." },
 ];
 
-/** Rendered on the server from the real scan, so it always shows what the app would show. */
-function Preview() {
-  const { originalRequest, review } = exampleReview();
-  const { score, label } = scoreScope(review.findings);
-  const gaps = openDecisions(review.findings).slice(0, 3);
+const H2 = "scroll-mt-28 font-serif text-[clamp(2rem,1.4rem+2.6vw,3.5rem)] leading-[1.1] text-balance";
+const SHEET = "rounded-2xl border border-line bg-paper p-5 shadow-float sm:p-7";
+
+function MarkedRequest({ sweep }: { sweep?: boolean }) {
   return (
-    <figure className="card">
-      <figcaption className="text-sm text-soft">Example: a clothing shop owner writes to a freelancer</figcaption>
-      <p className="mt-3 font-serif text-xl leading-relaxed">
-        {segment(originalRequest, rangesOf(review.findings), TONE_ORDER).map((s, i) =>
-          s.tone ? <mark key={i} className={`${MARK[s.tone]} text-ink`}>{s.text}</mark> : s.text)}
-      </p>
-      <p className="mt-2 text-sm text-soft">Green is confirmed, amber is unclear.</p>
-      <p className="mt-5 border-t border-line pt-4"><strong className="text-2xl">{score}</strong> <span className="text-soft">out of 100 for scope clarity.</span> {label}.</p>
-      <p className="mt-3 font-medium">Settle these before you quote</p>
-      <ul className="mt-1 space-y-1">
-        {gaps.map(([f]) => <li key={f.id} className="flex gap-2"><span aria-hidden className="text-risk">!</span>{f.question}</li>)}
-      </ul>
-    </figure>
+    <p className="font-serif text-[clamp(1.15rem,1rem+0.6vw,1.45rem)] leading-relaxed">
+      {segment(originalRequest, rangesOf(review.findings), TONE_ORDER).map((s, i) =>
+        s.tone ? <mark key={i} className={`${MARK[s.tone]} text-ink ${sweep ? "sweep" : ""}`} style={sweep ? { animationDelay: `${0.3 + i * 0.18}s` } : undefined}>{s.text}</mark> : s.text)}
+    </p>
   );
 }
 
-const OpenApp = () => <Link href="/app" className="btn btn-primary">Open app</Link>;
+function Score() {
+  return (
+    <>
+      <p><strong className="font-serif text-4xl font-normal">{score}</strong> <span className="text-soft">out of 100.</span> {label}.</p>
+      <div aria-hidden className="mt-3 h-2.5 rounded-sm bg-line"><div className="h-full rounded-sm bg-unclear" style={{ width: `${score}%` }} /></div>
+    </>
+  );
+}
+
+const Chip = ({ className, icon, title, note }: { className: string; icon: string; title: string; note: string }) => (
+  <div className={`chip absolute flex items-center gap-3 rounded-xl border border-line bg-paper p-3 pr-4 shadow-float max-sm:hidden ${className}`}>
+    <span aria-hidden className="grid size-9 place-items-center rounded-lg bg-ink font-semibold text-white">{icon}</span>
+    <span className="text-sm leading-snug"><span className="block font-semibold">{title}</span><span className="text-soft">{note}</span></span>
+  </div>
+);
+
+const STEPS = [
+  {
+    name: "Understand the scope",
+    text: "Paste an email, chat message or call notes. Every point is marked confirmed, unclear or missing, and a score shows how much is still open.",
+    visual: (
+      <div className={SHEET}>
+        <p className="text-sm text-soft">What the client wrote. Green is confirmed, amber is unclear.</p>
+        <div className="mt-3"><MarkedRequest /></div>
+        <div className="mt-5 border-t border-line pt-4"><Score /></div>
+      </div>
+    ),
+  },
+  {
+    name: "Agree on the scope",
+    text: "Send the open questions as one message. Then share the edited brief and record whether the client approves it or asks for changes.",
+    visual: (
+      <div className={SHEET}>
+        <p className="text-sm text-soft">The message BriefReady drafts for you to edit</p>
+        <p className="mt-3 leading-relaxed whitespace-pre-line">{clarificationMessage("concise", openDecisions(review.findings).slice(0, 5).map(([f], i) => ({ id: String(i), priority: f.impact, category: f.category, question: f.question!, reason: "", relatedFindingIds: [] })), [])}</p>
+      </div>
+    ),
+  },
+  {
+    name: "Protect the scope",
+    text: "Save what you agreed as a version that never changes. Paste each new client message to see what is new, changed or already covered.",
+    visual: (
+      <div className={SHEET}>
+        <p className="text-sm text-soft">Two weeks later, the client writes</p>
+        <p className="mt-2 font-serif text-xl leading-relaxed">“{EXAMPLE_CHANGE}”</p>
+        <ul className="mt-5 space-y-3">
+          {changes.map((c) => (
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-line border-l-4 border-l-risk p-3">
+              <span><span className="block font-semibold">{c.requirement}</span><span className="text-sm text-soft">{c.originalState}</span></span>
+              <span className="rounded-md bg-risk-mark px-2 py-1 text-sm font-medium text-risk">{CLASSIFICATION_LABELS[c.classification]}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ),
+  },
+];
+
+const OpenApp = ({ className = "" }) => <Link href="/app" className={`btn btn-primary ${className}`}>Open app</Link>;
 
 export function Home() {
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
-      <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 py-3">
-        <Logo />
-        <nav aria-label="Main" className="flex items-center gap-5 text-sm">
-          <a href="#how-it-works" className="underline underline-offset-2 max-sm:hidden">How it works</a>
-          <a href="#inside" className="underline underline-offset-2 max-sm:hidden">What’s inside</a>
-          <a href="#questions" className="underline underline-offset-2 max-sm:hidden">Questions</a>
+    <div className="overflow-x-clip">
+      <div className="mx-auto max-w-7xl px-4 pb-12 sm:px-6 lg:px-8">
+        <SiteHeader>
+          <a href="#how-it-works" className="nav-link max-md:hidden">How it works</a>
+          <a href="#inside" className="nav-link max-md:hidden">What’s inside</a>
+          <a href="#trust" className="nav-link max-md:hidden">Why trust it</a>
+          <a href="#questions" className="nav-link max-md:hidden">Questions</a>
           <OpenApp />
-        </nav>
-      </header>
+        </SiteHeader>
 
-      <main className="space-y-16 sm:space-y-24">
-        <div className="grid items-center gap-x-12 gap-y-8 pt-6 lg:grid-cols-[1.1fr_1fr] lg:pt-14">
-          <div>
-            <h1 className="font-serif text-4xl leading-tight text-balance sm:text-6xl sm:leading-[1.1]">Turn vague client requests into clear project scopes.</h1>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-soft">
-              BriefReady is for freelancers and small teams. It shows what a client really asked for, helps you agree on it, and warns you when the project starts to grow.
-            </p>
-            <div className="mt-7"><OpenApp /></div>
-          </div>
-          <Preview />
-        </div>
-
-        <section aria-labelledby="problem" className="grid gap-6 md:grid-cols-2 md:gap-12">
-          <h2 id="problem" className="font-serif text-3xl leading-snug text-balance sm:text-4xl">“Build a modern website quickly.” What would you quote?</h2>
-          <div className="space-y-4 text-lg leading-relaxed">
-            <p>The message does not say how many pages, by what date, who writes the text or who decides the work is finished.</p>
-            <p>Quote on it and you have guessed all four. Each wrong guess turns into unpaid work or an argument.</p>
-          </div>
-        </section>
-
-        <section aria-labelledby="how-it-works">
-          <h2 id="how-it-works" className="scroll-mt-6 font-serif text-3xl sm:text-4xl">How it works</h2>
-          <ol className="mt-6 grid gap-8 md:grid-cols-3">
-            {STAGES.map((s, i) => (
-              <li key={s.name} className="border-t-2 border-ink pt-4">
-                <h3 className="text-lg font-semibold">{i + 1}. {s.name}</h3>
-                <p className="mt-2 leading-relaxed text-soft">{s.text}</p>
-              </li>
-            ))}
-          </ol>
-          <figure className="mt-10">
-            <Image src={scopeShot} alt="The Scope changes screen: a client asks for a dashboard, inventory and payments, each is marked new, and a reply is drafted beside them." sizes="(min-width: 1152px) 1104px, 100vw" className="rounded-lg border border-line shadow-card" />
-            <figcaption className="mt-2 text-sm text-soft">Three requests in one friendly message, none of them in the agreed scope. From the example project.</figcaption>
-          </figure>
-        </section>
-
-        <section aria-labelledby="inside">
-          <h2 id="inside" className="scroll-mt-6 font-serif text-3xl sm:text-4xl">What’s inside each project</h2>
-          <div className="mt-4 divide-y divide-line">
-            {PARTS.map((p) => (
-              <div key={p.name} className="grid gap-1 py-5 md:grid-cols-[14rem_1fr] md:gap-8">
-                <h3 className="text-lg font-semibold">{p.name}</h3>
-                <p className="max-w-3xl leading-relaxed">{p.text}</p>
+        <main className="space-y-[clamp(5rem,3rem+7vw,10rem)]">
+          <div className="grid items-center gap-x-14 gap-y-10 pt-10 lg:min-h-[calc(100svh-6rem)] lg:grid-cols-[1.05fr_1fr] lg:pt-0">
+            <div>
+              <h1 className="font-serif text-[clamp(2.6rem,1.6rem+4.4vw,5.25rem)] leading-[1.03] tracking-tight text-balance">
+                Turn <span className="marked bg-unclear-mark">vague</span> client requests into <span className="marked bg-confirmed-mark">clear</span> project scopes.
+              </h1>
+              <p className="mt-6 max-w-xl text-[clamp(1.1rem,1rem+0.4vw,1.3rem)] leading-relaxed text-soft">
+                BriefReady is for freelancers and small teams. It shows what a client really asked for, helps you agree on it, and catches new requests that were never part of the deal.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <OpenApp className="btn-lg" />
+                <a href="#how-it-works" className="btn btn-lg">See how it works</a>
               </div>
-            ))}
+            </div>
+            <Tilt>
+              <figure className="stack relative sm:mx-6 sm:my-12">
+                <div className={`${SHEET} relative`}>
+                  <figcaption className="text-sm text-soft">Example: a clothing shop owner writes to a freelancer</figcaption>
+                  <div className="mt-3"><MarkedRequest sweep /></div>
+                  <div className="mt-5 border-t border-line pt-4"><Score /></div>
+                </div>
+                <Chip className="-top-9 -right-6" icon="?" title="Online payments" note="Being considered, not agreed" />
+                <Chip className="-bottom-10 -left-8 [animation-delay:-2.5s]" icon="!" title="Delivery date" note="“quickly” is not a date" />
+              </figure>
+            </Tilt>
           </div>
-          <p className="max-w-3xl leading-relaxed text-soft">Projects save as you work. Copy everything, download it as Markdown, print it or save it as a PDF.</p>
-          <figure className="mt-8">
-            <Image src={overviewShot} alt="The Overview screen: a scope clarity score of 50 out of 100, counts of confirmed, unclear and missing points, and the first decision to settle." sizes="(min-width: 1152px) 1104px, 100vw" className="rounded-lg border border-line shadow-card" />
-            <figcaption className="mt-2 text-sm text-soft">The Overview of the example project.</figcaption>
-          </figure>
-        </section>
 
-        <section aria-labelledby="trust" className="grid gap-6 md:grid-cols-2 md:gap-12">
-          <div>
-            <h2 id="trust" className="font-serif text-3xl leading-snug text-balance sm:text-4xl">Why not just ask a chatbot?</h2>
-            <p className="mt-4 text-lg leading-relaxed">A chatbot fills gaps with sensible guesses. In a project scope, a sensible guess becomes work you never agreed to. BriefReady leaves the gap visible, and code checks the AI’s answers.</p>
-          </div>
-          <ul className="space-y-4">
-            {CHECKS.map((c) => <li key={c} className="flex gap-3 leading-relaxed"><span aria-hidden className="font-semibold text-confirmed">✓</span>{c}</li>)}
-          </ul>
-        </section>
+          <section aria-labelledby="problem" className="reveal mx-auto max-w-4xl text-center">
+            <h2 id="problem" className={H2}>“Build a modern website quickly.” What would you quote?</h2>
+            <p className="mx-auto mt-6 max-w-2xl text-xl leading-relaxed text-soft">How many pages, by what date, who writes the text, who decides it is finished? Quote now and you have guessed all four. Each wrong guess turns into unpaid work or an argument.</p>
+          </section>
 
-        <section aria-labelledby="questions">
-          <h2 id="questions" className="scroll-mt-6 font-serif text-3xl sm:text-4xl">Good to know</h2>
-          <dl className="mt-4 divide-y divide-line">
-            {FACTS.map((f) => (
-              <div key={f.q} className="grid gap-1 py-5 md:grid-cols-[14rem_1fr] md:gap-8">
-                <dt className="font-semibold">{f.q}</dt>
-                <dd className="max-w-3xl leading-relaxed">{f.a}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+          <section aria-labelledby="how-it-works">
+            <h2 id="how-it-works" className={`${H2} reveal`}>Three steps, from first message to last change</h2>
+            <div className="mt-6 lg:mt-0"><Steps steps={STEPS} /></div>
+          </section>
 
-        <section aria-labelledby="start" className="rounded-lg bg-ink px-6 py-10 text-white sm:px-10">
-          <h2 id="start" className="font-serif text-3xl sm:text-4xl">Try it on your last client message.</h2>
-          <p className="mt-2 text-lg">Nothing to hand? The app has a finished example project to look around.</p>
-          <Link href="/app" className="btn mt-6 px-5 text-ink">Open app</Link>
-        </section>
-      </main>
+          <section aria-labelledby="inside">
+            <h2 id="inside" className={`${H2} reveal`}>What’s inside each project</h2>
+            <div className="mt-8"><Explorer parts={PARTS} /></div>
+            <p className="mt-4 text-soft">Screens from the example project. Projects save as you work, and you can copy, print or download everything.</p>
+          </section>
 
-      <footer className="mt-10 text-sm text-soft">
-        <a href="https://github.com/Yash-kitcoek/BriefReady" className="underline underline-offset-2">Source code on GitHub</a>
-      </footer>
+          <section aria-labelledby="trust">
+            <div className="reveal max-w-3xl">
+              <h2 id="trust" className={H2}>Why not just ask a chatbot?</h2>
+              <p className="mt-5 text-xl leading-relaxed text-soft">A chatbot fills gaps with sensible guesses, and a sensible guess becomes work you never agreed to. BriefReady leaves the gap visible, and code checks the AI’s answers.</p>
+            </div>
+            <ul className="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2 xl:grid-cols-4">
+              {CHECKS.map((c) => (
+                <li key={c.title} className="reveal border-t-2 border-ink pt-4">
+                  <h3 className="text-xl font-semibold">{c.title}</h3>
+                  <p className="mt-2 leading-relaxed text-soft">{c.text}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section aria-labelledby="questions" className="grid gap-x-14 gap-y-6 lg:grid-cols-[1fr_1.6fr]">
+            <h2 id="questions" className={`${H2} reveal`}>Good to know</h2>
+            <div className="space-y-3">
+              {FACTS.map((f, i) => (
+                <details key={f.q} name="questions" open={i === 0} className="accordion rounded-xl border border-line bg-paper transition-shadow open:shadow-float hover:shadow-card">
+                  <summary className="flex cursor-pointer items-center justify-between gap-4 rounded-xl p-5 text-lg font-semibold">{f.q}<span aria-hidden className="sign text-2xl font-normal text-soft">+</span></summary>
+                  <p className="px-5 pb-5 text-lg leading-relaxed text-soft">{f.a}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+
+          <section aria-labelledby="start" className="reveal rounded-3xl bg-ink px-6 py-[clamp(3rem,2rem+5vw,6rem)] text-center text-white sm:px-10">
+            <h2 id="start" className={H2}>Try it on your last client message.</h2>
+            <p className="mx-auto mt-4 max-w-xl text-xl">Nothing to hand? The app has a finished example project to look around.</p>
+            <Link href="/app" className="btn btn-lg mt-8 text-ink">Open app</Link>
+          </section>
+        </main>
+
+        <footer className="mt-10 text-sm text-soft">
+          <a href="https://github.com/Yash-kitcoek/BriefReady" className="underline underline-offset-2">Source code on GitHub</a>
+        </footer>
+      </div>
     </div>
   );
 }

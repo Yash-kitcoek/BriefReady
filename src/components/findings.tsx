@@ -16,7 +16,7 @@ export function OriginalRequest({ text, findings, activeId }: { text: string; fi
   const segments = segment(text, rangesOf(findings, text), TONE_ORDER);
   const firstActive = segments.findIndex((s) => activeId && s.ids.includes(activeId));
   return (
-    <section aria-labelledby="original-heading" className="card lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+    <section aria-labelledby="original-heading" className="card lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
       <h2 id="original-heading" className="text-lg font-semibold">Original request</h2>
       <p className="mt-1 text-sm text-soft">
         <mark className="bg-confirmed-mark px-1 text-ink">Green</mark> is confirmed,{" "}

@@ -75,7 +75,7 @@ export function ProjectView({ project, update, heading, saveFailed, loading, err
       {loading && <Working>Reading the request again...</Working>}
       {error && <ErrorNotice message={error} onRetry={onRegenerate} />}
 
-      <Tabs tabs={[...TABS]} active={tab} onChange={setTab}>
+      <Tabs label="Project sections" tabs={[...TABS]} active={tab} onChange={setTab}>
         {tab === "overview" && <Overview findings={review.findings} onShow={(id) => { setActiveId(id); setTab("evidence"); }} onWrite={() => setTab("client")} />}
         {tab === "evidence" && (
           <div className="grid items-start gap-5 lg:grid-cols-2">
