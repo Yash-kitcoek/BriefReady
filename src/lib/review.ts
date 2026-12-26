@@ -1,5 +1,5 @@
 import { findOffsets } from "./evidence";
-import { readDecision, splitClauses, splitSentences } from "./language";
+import { onlyInAiOrder, readDecision, splitClauses, splitSentences } from "./language";
 import { TOPICS } from "./topics";
 import {
   CATEGORY_LABELS, TBC,
@@ -58,7 +58,7 @@ export function verifyEvidence(proposed: Extraction["findings"], requestText: st
     if (decision !== "unanswered") {
       quote = item.evidenceQuote?.trim() ?? "";
       offsets = findOffsets(requestText, quote);
-      if (!offsets.length) {
+      if (!offsets.length || onlyInAiOrder(requestText, quote)) {
         needsReview.push(item.title);
         continue;
       }

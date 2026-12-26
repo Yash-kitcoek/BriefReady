@@ -63,7 +63,7 @@ const Mode = z.enum(["ai", "basic"]);
 const ReviewSchema = z.object({
   mode: Mode,
   findings: z.array(FindingSchema),
-  /** Proposals whose quote was not in the request. Shown as a warning, never used in the brief. */
+  /** Proposals whose quote was not in the request, or came from a sentence giving orders to an AI. Shown as a warning, never used in the brief. */
   needsReview: z.array(z.string()),
   brief: z.array(BriefSectionSchema),
   checklist: z.array(ChecklistItemSchema),

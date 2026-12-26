@@ -70,7 +70,7 @@ export function ProjectView({ project, update, heading, saveFailed, loading, err
         </p>
       )}
       {review.needsReview.length > 0 && (
-        <p className="notice"><strong>Needs human review.</strong> These points were left out because their quotes could not be found in the request: {review.needsReview.join("; ")}.</p>
+        <p className="notice"><strong>Needs human review.</strong> These points were left out, because their quote is not in the request or comes from a sentence that gives orders to an AI: {review.needsReview.join("; ")}.</p>
       )}
       {loading && <Working>Reading the request again...</Working>}
       {error && <ErrorNotice message={error} onRetry={onRegenerate} />}

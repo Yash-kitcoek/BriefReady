@@ -83,7 +83,8 @@ Analysed text goes to the server and, for AI reviews, to the AI provider. BriefR
 ## Limits
 
 - A checked quote proves the words are there, not that they were understood correctly.
-- **The AI path has only been tested with mocked replies**, because no AI key is set yet. Benchmark numbers are for the basic scan.
+- On 18 labelled requests, real AI (gpt-oss-120b) found 89 to 93% of the stated points, and 86 to 91% of its findings matched a label. The set is small and its labels need an independent check. See [docs/AI_EVALUATION.md](docs/AI_EVALUATION.md).
+- The free AI tier allows about one review a minute, shared by all visitors. Past that, the basic scan answers and says so.
 - English only. One request at a time, with no attachments.
 - Projects do not sync between devices.
 - Client answers travel as a code the client sends back. This is not a legal signature.

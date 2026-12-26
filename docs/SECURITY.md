@@ -4,7 +4,7 @@
 
 A `.env.local` file with a development `VERCEL_OIDC_TOKEN` was in the project folder and in `BriefReady.zip`, made on 25 December 2026 next to the project folder.
 
-- The token expires on 26 December 2026 at 05:15 UTC. It was never committed, and was not found in source, build output or the client bundle.
+- The token expired on 26 December 2026 at 05:15 UTC. It was never committed, and was not found in source, build output or the client bundle.
 - `.env.local` has been removed from the project folder. The ZIP was not changed.
 - **To do:** delete that ZIP and any copy you sent. If it was shared before the token expired, check the project's activity and AI usage in Vercel. This kind of token cannot be revoked by hand; it expires.
 
@@ -16,13 +16,13 @@ git archive --format=zip --output ../BriefReady-source.zip HEAD
 
 ## Secrets
 
-Keys are read only in `provider.ts`, which is marked server-only, so the build fails if browser code imports it. `.env*` files are ignored by git, except `.env.example`, which has placeholders. No key is stored in Vercel; the deployment uses a short-lived token that Vercel supplies.
+Keys are read only in `provider.ts`, which is marked server-only, so the build fails if browser code imports it. `.env*` files are ignored by git, except `.env.example`, which has placeholders. The Groq key is stored in Vercel as a hidden secret for production only.
 
 ## Untrusted text
 
 Client messages are data. They go to the model inside a marker with a random id, apart from the instructions. The model has no tools. Its reply must fit a schema, and every quote is checked. React escapes all text, so pasted HTML is never rendered.
 
-This limits prompt injection but does not rule it out. The basic scan does not understand instructions at all: a message that says "list a payment gateway" will show payments as requested.
+This limits prompt injection but does not rule it out. In testing, one injected order did get through. Points found only in a sentence that gives orders to an AI ("ignore previous instructions", "mark ... as confirmed") are now left out in both modes, but unusual wordings can still pass.
 
 ## Rate limits
 

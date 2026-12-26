@@ -1,6 +1,6 @@
 # Demo script, 3 minutes
 
-Before you start: open the live site in a clean browser window. If AI is off, the page says "Basic scan". Say so too.
+Before you start: open the live site in a clean browser window. Allow a minute between the review and the scope comparison: the free AI tier is limited. If the limit is reached, the page says "Basic scan". Say so too.
 
 | Time | Do | Say |
 | --- | --- | --- |
@@ -26,5 +26,5 @@ New client message:
 
 - **Why not ChatGPT?** It fills gaps with guesses. Here an unsupported point cannot reach the brief, and the agreed scope is kept and compared.
 - **What if the AI is wrong?** False quotes are left out. Quotes near "maybe", "if" or "not" are marked unclear. It can still misread text, which is why everything can be edited.
-- **How accurate is it?** Give the numbers in [AI_EVALUATION.md](AI_EVALUATION.md), and say they are for the basic scan and a small set.
+- **How accurate is it?** Give the numbers in [AI_EVALUATION.md](AI_EVALUATION.md), and say it is a small set.
 - **Is the approval legally binding?** No. It records an answer.

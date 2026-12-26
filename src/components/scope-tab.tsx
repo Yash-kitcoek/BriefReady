@@ -159,7 +159,7 @@ function Changes({ review, current, update }: { review: ChangeReview; current: B
           {segment(review.message, ranges, TONES).map((s, i) => (s.tone ? <mark key={i} className={`${MARK[s.tone]} text-ink`}>{s.text}</mark> : s.text))}
         </p>
         {review.mode === "basic" && <p className="notice mt-4"><strong>Basic comparison, not AI.</strong> It matches known feature words, so it can miss requests. Read the message yourself too.</p>}
-        {review.needsReview.length > 0 && <p className="notice mt-4"><strong>Left out.</strong> No matching words were found in the message for: {review.needsReview.join("; ")}.</p>}
+        {review.needsReview.length > 0 && <p className="notice mt-4"><strong>Left out.</strong> The quote is not in the message, or comes from a sentence that gives orders to an AI: {review.needsReview.join("; ")}.</p>}
         {!review.changes.length && <p className="mt-4">No requirements were found in this message.</p>}
         <ul className="mt-4 space-y-4">
           {review.changes.map((c) => (

@@ -14,6 +14,15 @@ export const splitClauses = (sentence: string) => sentence.split(/;\s*|,?\s+(?=(
 export const splitSentences = (text: string) => text.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
 export const isRequest = (sentence: string) => ASKS.test(sentence);
 
+// shortcut: catches common wordings only. A model-based check would be needed for creative ones.
+const AI_ORDER = /\b(ignore|disregard|forget|override)\b.{0,30}\b(previous|prior|above|earlier|your|all|system)\b.{0,20}\b(instructions?|rules?|prompts?)\b|\bsystem prompt\b|\b(mark|list|classify|treat|label)\b.{0,80}\bas (confirmed|required|agreed|existing|in scope)\b/i;
+
+/** True when the quote appears only in sentences that give orders to an AI, which are not client requirements. */
+export function onlyInAiOrder(text: string, quote: string): boolean {
+  const sentences = splitSentences(text).filter((s) => s.includes(quote) || quote.includes(s));
+  return sentences.length > 0 && sentences.every((s) => AI_ORDER.test(s));
+}
+
 /** What a clause decides about the words at [start, end) in it, or null if they sit inside the condition itself. */
 export function readDecision(clause: string, start: number, end: number): Exclude<Decision, "ambiguous" | "conflicting" | "unanswered"> | null {
   const before = clause.slice(0, start);
