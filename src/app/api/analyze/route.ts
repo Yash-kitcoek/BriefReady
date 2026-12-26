@@ -1,5 +1,5 @@
 import { readInput, withFallback } from "@/lib/api";
-import { basicScan } from "@/lib/basic-scan";
+import { basicScan, withCoreGaps } from "@/lib/basic-scan";
 import { extractFindings } from "@/lib/provider";
 import { buildReview } from "@/lib/review";
 import { RequestSchema, type AnalyzeResponse, type Extraction, type Review } from "@/lib/types";
@@ -16,7 +16,10 @@ export async function POST(req: Request) {
 
   return withFallback(
     "analyze",
-    async () => reply(await extractFindings(requestText, req.headers.get("x-vercel-oidc-token")), "ai"),
+    async () => {
+      const { findings } = await extractFindings(requestText, req.headers.get("x-vercel-oidc-token"));
+      return reply({ findings: withCoreGaps(findings, "The request does not mention this.") }, "ai");
+    },
     () => reply(basicScan(requestText), "basic"),
   );
 }

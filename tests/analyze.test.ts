@@ -156,6 +156,14 @@ describe("Groq", () => {
       expect((await post({ requestText: TEXT })).status).toBe(502);
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
+  it("corrects near-miss topic and category names in a reply Groq rejected, but nothing else", async () => {
+    const rejected = (f: object) => Response.json({ error: { code: "json_validate_failed", failed_generation: JSON.stringify({ findings: [{ ...good.findings[0], ...f }] }) } }, { status: 400 });
+    fetchMock.mockImplementation(async () => rejected({ topic: "timeline", category: "deadline", decision: "ambiguous" }));
+    expect((await (await post({ requestText: TEXT })).json()).review.findings[0]).toMatchObject({ topic: "deadline", category: "timeline", status: "unclear" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fetchMock.mockImplementation(async () => rejected({ decision: "definitely" }));
+    expect((await post({ requestText: TEXT })).status).toBe(502);
+  });
   it("returns a safe 503 when Groq is down", async () => {
     fetchMock.mockImplementation(async () => groqError(500, "x"));
     const res = await post({ requestText: TEXT });

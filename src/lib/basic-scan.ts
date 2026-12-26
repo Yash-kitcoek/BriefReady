@@ -125,6 +125,23 @@ export function scanTerms(text: string): ProposedFinding[] {
   return found;
 }
 
+/** Decisions every project needs. Adds the ones no finding mentions, so a gap is never missed silently. */
+export function withCoreGaps(findings: ProposedFinding[], detail: string): ProposedFinding[] {
+  const all = [...findings];
+  const gap = (topic: Topic, category: Category, impact: Impact, title: string, question: string) =>
+    all.push({ decision: "unanswered", topic, category, title, detail, evidenceQuote: null, conflictQuote: null, impact, whyItMatters: null, ifUnresolved: null, question });
+  const has = (topic: Topic) => findings.some((f) => f.topic === topic);
+
+  const deliverables = findings.filter((f) => f.topic === "deliverables");
+  const settled = deliverables.some((f) => f.decision === "unanswered" || (f.decision === "required" && /\bpages?\b|one-page|logo|banner/i.test(f.title)));
+  if (!settled) gap("deliverables", "deliverable", "high", "Exact pages or files", "Which pages, screens or files do you expect to receive?");
+  if (!has("deadline")) gap("deadline", "timeline", "high", "Delivery date", "What is the target launch date, and are there any milestones before it?");
+  if (!has("content")) gap("content", "content_asset", "medium", "Who supplies content and assets", "Who will provide the text, images and logo, and by what date?");
+  if (!has("budget")) gap("budget", "constraint", "medium", "Budget", "Is there a budget or budget range for this project?");
+  if (!has("approval")) gap("approval", "acceptance", "medium", "Approval process", "Who approves the finished work, and what will they check?");
+  return all;
+}
+
 /** Keyword rules used when no AI provider is available. It quotes the client and never paraphrases. */
 export function basicScan(text: string): Extraction {
   const findings = scanTerms(text);
@@ -150,16 +167,10 @@ export function basicScan(text: string): Extraction {
     findings.push({ decision: "unanswered", topic, category, title, detail: "The basic scan did not find this in the request.", evidenceQuote: null, conflictQuote: null, impact, whyItMatters: null, ifUnresolved: null, question });
 
   // Checklist from topics.ts. Login and payment details are asked only when the client requires them.
-  if (!findings.some((f) => f.topic === "deliverables" && f.decision === "required" && / page$|^(One-page|Logo|Banners)/.test(f.title)))
-    missing("deliverables", "deliverable", "high", "Exact pages or files", "Which pages, screens or files do you expect to receive?");
-  if (!has("deadline")) missing("deadline", "timeline", "high", "Delivery date", "What is the target launch date, and are there any milestones before it?");
-  if (!has("content")) missing("content", "content_asset", "medium", "Who supplies content and assets", "Who will provide the text, images and logo, and by what date?");
-  if (!has("budget")) missing("budget", "constraint", "medium", "Budget", "Is there a budget or budget range for this project?");
-  if (!has("approval")) missing("approval", "acceptance", "medium", "Approval process", "Who approves the finished work, and what will they check?");
   if (requires("payments")) missing("payments", "feature", "medium", "Payment provider and refunds", "Which payment methods and provider should be used, and who handles refunds?");
   if (requires("authentication")) missing("authentication", "feature", "medium", "Who can sign in and how", "Who needs an account, and how should they sign in and reset a password?");
   if (!has("revisions")) missing("revisions", "acceptance", "low", "Revision limit", "How many rounds of changes should be included?");
   if (!has("maintenance")) missing("maintenance", "responsibility", "low", "Support after launch", "Who will handle hosting, updates and fixes after launch?");
 
-  return { findings };
+  return { findings: withCoreGaps(findings, "The basic scan did not find this in the request.") };
 }

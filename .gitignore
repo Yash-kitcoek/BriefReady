@@ -47,3 +47,4 @@ next-env.d.ts
 /playwright-report/
 
 evals/last-run.txt
+evals/last-reviews.json

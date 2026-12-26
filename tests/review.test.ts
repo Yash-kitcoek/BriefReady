@@ -56,6 +56,10 @@ describe("a real quote with the wrong meaning", () => {
   it("leaves a plain requirement confirmed", () => {
     expect(ai("We need login. Maybe a blog.", { evidenceQuote: "login" })).toMatchObject({ status: "confirmed", caution: null });
   });
+  it("does not accept an exclusion the client never made", () => {
+    expect(ai("Our competitor has a blog. We want a one-page site.", { decision: "excluded", title: "Blog", evidenceQuote: "blog" })).toMatchObject({ decision: "ambiguous", caution: expect.any(String) });
+    expect(ai("Landing page. No blog.", { decision: "excluded", title: "Blog", evidenceQuote: "No blog" }).decision).toBe("excluded");
+  });
   it("never confirms a deadline without a date", () => {
     expect(ai(TEXT, { topic: "deadline", evidenceQuote: "Launch ASAP" }).status).toBe("unclear");
   });
@@ -99,7 +103,9 @@ describe("scope score", () => {
   const score = (...f: ProposedFinding[]) => scoreScope(review(proposed(), ...f).findings);
   it("is 100 with nothing open, and an exclusion costs nothing", () => {
     expect(score()).toMatchObject({ score: 100, label: "Ready for discussion" });
-    expect(score(proposed({ decision: "excluded", title: "Blog", evidenceQuote: "modern" })).score).toBe(100);
+    const text = "We need a site. No blog.";
+    const r = buildReview({ findings: [proposed({ evidenceQuote: "a site" }), proposed({ decision: "excluded", topic: "features", title: "Blog", evidenceQuote: "No blog" })] }, text, "ai");
+    expect(scoreScope(r.findings).score).toBe(100);
   });
   it("applies each weight once per decision", () => {
     expect(score(gap("budget", "high"), gap("content", "medium"), gap("revisions", "low")).score).toBe(100 - 12 - 7 - 3);

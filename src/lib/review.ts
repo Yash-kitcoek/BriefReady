@@ -22,9 +22,9 @@ const normalise = (s: string) =>
 /** A real quote can still be misread. Compare the model's decision with the words around the quote. The basic scan already reads them. */
 function checkContext(item: ProposedFinding, quote: string, text: string): { decision: Decision; caution: string | null } {
   const keep = { decision: item.decision, caution: null };
-  if (item.decision !== "required") return keep;
+  if (item.decision !== "required" && item.decision !== "excluded") return keep;
 
-  if (item.topic === "deadline" && !/\d|\b(one|two|three|four|five|six|week|month|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|christmas|easter|diwali)\b/i.test(quote))
+  if (item.decision === "required" && item.topic === "deadline" && !/\d|\b(one|two|three|four|five|six|week|month|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|christmas|easter|diwali)\b/i.test(quote))
     return { decision: "ambiguous", caution: "Marked unclear because the quote has no date or duration." };
 
   // Read from both ends of the quote, so a "maybe" or "later" inside it counts too.
@@ -33,6 +33,8 @@ function checkContext(item: ProposedFinding, quote: string, text: string): { dec
     const end = start + quote.length;
     return [readDecision(c, start, start), readDecision(c, end, end)].find((d) => d && d !== "required") ?? "required";
   });
+  if (item.decision === "excluded")
+    return !reads.length || reads.includes("excluded") ? keep : { decision: "ambiguous", caution: "Marked unclear because nothing around the quote rules it out." };
   if (!reads.length || reads.includes("required")) return keep;
   const read = reads[0];
   if (read === "tentative") return { decision: "tentative", caution: "Marked unclear because the wording around the quote is tentative." };

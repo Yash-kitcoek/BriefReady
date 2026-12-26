@@ -1,8 +1,35 @@
 import "server-only";
 import { z } from "zod";
 import { ProviderUnavailable } from "./provider-errors";
+import { TOPICS, type Topic } from "./topics";
+import { CATEGORY_LABELS, type Category } from "./types";
 
 const URL = "https://api.groq.com/openai/v1/chat/completions";
+
+/** Reasons and counts only: the reply can contain the client's text. */
+const rejected = (reason: string, usage?: unknown) => {
+  console.error("groq reply rejected", reason, JSON.stringify(usage ?? {}));
+  return null;
+};
+
+const TOPIC_ALIASES: Record<string, string> = { timeline: "deadline", content_asset: "content", acceptance: "approval", constraint: "platform", feature: "features", deliverable: "deliverables", responsibility: "maintenance" };
+
+const CATEGORY_OF: Record<Topic, Category> = {
+  deliverables: "deliverable", audience: "constraint", design: "constraint", authentication: "feature", payments: "feature", integrations: "feature",
+  admin: "feature", features: "feature", content: "content_asset", platform: "constraint", performance: "constraint", budget: "constraint",
+  deadline: "timeline", approval: "acceptance", revisions: "acceptance", maintenance: "responsibility", other: "other",
+};
+
+/** The model mixes up topic and category names. Both only group findings, so they are safe to correct; anything else still fails. */
+function withKnownGroups(value: unknown): unknown {
+  const lists = value && typeof value === "object" ? Object.values(value) : [];
+  for (const item of lists.flat()) {
+    if (!item || typeof item !== "object") continue;
+    if (!(String(item.topic) in TOPICS)) item.topic = TOPIC_ALIASES[item.topic] ?? "other";
+    if ("category" in item && !(String(item.category) in CATEGORY_LABELS)) item.category = CATEGORY_OF[item.topic as Topic];
+  }
+  return value;
+}
 
 /** One Groq call with a strict schema. Returns null when the reply does not fit, so the caller can retry. */
 export async function askGroq<T extends z.ZodType>(apiKey: string, schema: T, system: string, content: string, signal: AbortSignal): Promise<z.infer<T> | null> {
@@ -21,17 +48,23 @@ export async function askGroq<T extends z.ZodType>(apiKey: string, schema: T, sy
   });
 
   if (!response.ok) {
-    const code = (await response.json().catch(() => null))?.error?.code;
-    if (code === "json_validate_failed") return null;
+    const error = (await response.json().catch(() => null))?.error;
+    if (error?.code === "json_validate_failed") return read(schema, error.failed_generation);
     // Bad key, or over the free limits (413: this text alone is too large for one minute).
     if ([401, 403, 413, 429].includes(response.status)) throw new ProviderUnavailable("Groq refused the call", response.status);
     throw Object.assign(new Error("Groq call failed"), { status: response.status });
   }
-  const choice = (await response.json())?.choices?.[0];
-  if (choice?.finish_reason !== "stop") return null;
+  const body = await response.json();
+  const choice = body?.choices?.[0];
+  if (choice?.finish_reason !== "stop") return rejected(`finish_reason ${choice?.finish_reason}`, body?.usage);
+  return read(schema, choice.message?.content);
+}
+
+function read<T extends z.ZodType>(schema: T, text: unknown): z.infer<T> | null {
   try {
-    return schema.parse(JSON.parse(choice.message.content));
-  } catch {
-    return null;
+    return schema.parse(withKnownGroups(JSON.parse(String(text))));
+  } catch (error) {
+    const fields = error instanceof z.ZodError ? error.issues.map((i) => `${i.path.join(".")} ${i.code}`).slice(0, 5).join(", ") : "not JSON";
+    return rejected(`does not match schema: ${fields}`);
   }
 }
