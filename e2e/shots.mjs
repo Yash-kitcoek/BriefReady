@@ -3,7 +3,7 @@ import { chromium } from "@playwright/test";
 const url = process.argv[2];
 const b = await chromium.launch({ channel: "chrome" });
 await Promise.all([["", 1280, 860], ["mobile-", 390, 844]].map(async ([prefix, width, height]) => {
-  const p = await b.newPage({ viewport: { width, height } });
+  const p = await b.newPage({ viewport: { width, height }, reducedMotion: "reduce" });
   const shot = (name) => p.screenshot({ path: `docs/screenshots/${prefix}${name}.png`, fullPage: true });
   await p.goto(url);
   await shot("landing");
