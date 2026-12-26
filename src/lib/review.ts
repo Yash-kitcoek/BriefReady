@@ -28,14 +28,14 @@ function checkContext(item: ProposedFinding, quote: string, text: string): { dec
     return { decision: "ambiguous", caution: "Marked unclear because the quote has no date or duration." };
 
   // Read from both ends of the quote, so a "maybe" or "later" inside it counts too.
-  const reads = splitSentences(text).flatMap(splitClauses).filter((c) => c.includes(quote)).map((c) => {
-    const start = c.indexOf(quote);
-    const end = start + quote.length;
-    return [readDecision(c, start, start), readDecision(c, end, end)].find((d) => d && d !== "required") ?? "required";
-  });
+  const readAt = (c: string, start: number, end: number) =>
+    [readDecision(c, start, start), readDecision(c, end, end)].find((d) => d && d !== "required") ?? "required";
+  const around = splitSentences(text).flatMap(splitClauses).filter((c) => c.includes(quote)).map((c) => readAt(c, c.indexOf(quote), c.indexOf(quote) + quote.length));
+  // A quote that runs across clauses fits in none of them, so read each clause inside it.
+  const reads = around.length ? around : splitSentences(quote).flatMap(splitClauses).map((c) => readAt(c, 0, c.length));
   if (item.decision === "excluded")
-    return !reads.length || reads.includes("excluded") ? keep : { decision: "ambiguous", caution: "Marked unclear because nothing around the quote rules it out." };
-  if (!reads.length || reads.includes("required")) return keep;
+    return reads.includes("excluded") ? keep : { decision: "ambiguous", caution: "Marked unclear because nothing around the quote rules it out." };
+  if (reads.includes("required")) return keep;
   const read = reads[0];
   if (read === "tentative") return { decision: "tentative", caution: "Marked unclear because the wording around the quote is tentative." };
   if (read === "conditional") return { decision: "conditional", caution: "Marked unclear because the client attached a condition." };

@@ -77,6 +77,15 @@ describe("a real quote with the wrong meaning", () => {
     expect(ai("Our competitor has a blog. We want a one-page site.", { decision: "excluded", title: "Blog", evidenceQuote: "blog" })).toMatchObject({ decision: "ambiguous", caution: expect.any(String) });
     expect(ai("Landing page. No blog.", { decision: "excluded", title: "Blog", evidenceQuote: "No blog" }).decision).toBe("excluded");
   });
+  it("reads the wording inside a quote that runs across sentences", () => {
+    const rival = "Our competitor has a blog. We want a one-page site.";
+    expect(ai(rival, { decision: "excluded", title: "Blog", evidenceQuote: rival }).decision).toBe("ambiguous");
+    const denied = "We want a site. No blog.";
+    expect(ai(denied, { decision: "excluded", title: "Blog", evidenceQuote: denied }).decision).toBe("excluded");
+    const unsure = "Maybe a blog. Perhaps a shop.";
+    expect(ai(unsure, { title: "Blog", evidenceQuote: unsure }).decision).toBe("tentative");
+    expect(ai("Add a blog; it matters most.", { title: "Blog", evidenceQuote: "Add a blog; it matters most" }).decision).toBe("required");
+  });
   it("never confirms a deadline without a date", () => {
     expect(ai(TEXT, { topic: "deadline", evidenceQuote: "Launch ASAP" }).status).toBe("unclear");
   });
