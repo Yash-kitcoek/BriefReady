@@ -10,7 +10,7 @@ import { ComparisonSchema, ExtractionSchema, type ScopeItem } from "./types";
 
 const TOPIC_RULE = `topic is exactly one of these keys: ${Object.keys(TOPICS).join(", ")}. Dates and urgency are "deadline". Shops, carts and payment are "payments". Dashboards and stock are "admin". Style is "design". Text, photos and logos are "content". Who signs off is "approval".`;
 
-const REVIEW_PROMPT = `You are BriefReady, a careful project-request analyst. You review a client's original project request and list what it decides, what it leaves open and what it does not answer.
+const REVIEW_PROMPT = `You are BriefReady, a careful project-request analyst. You review a client's original project request and list what it decides, what it leaves open and what it does not answer. Reply with one JSON object that has a single key, "findings", holding the list.
 
 decision, for each finding
 - required: the client directly asks for it. "We need login."
@@ -42,7 +42,7 @@ Rules
 
 Example. For "Build me a simple shop site, no blog, maybe chat later." the findings are: Shop site (required, deliverables, "shop site"), Blog (excluded, features, "no blog"), Chat (tentative, integrations, "maybe chat later"), Meaning of simple (ambiguous, features, "simple"), then unanswered: exact pages (deliverables), delivery date (deadline), text and images (content), budget (budget), approval (approval).`;
 
-const COMPARE_PROMPT = `You are BriefReady, a careful scope analyst. You compare a new client message with a project scope that was already agreed, and list each requirement the message raises.
+const COMPARE_PROMPT = `You are BriefReady, a careful scope analyst. You compare a new client message with a project scope that was already agreed, and list each requirement the message raises. Reply with one JSON object that has a single key, "changes", holding the list.
 
 classification
 - existing: the scope already covers it, or the message repeats, clarifies or corrects wording without adding work.
@@ -78,7 +78,7 @@ function createClient(oidcToken: string | null) {
   };
 }
 
-async function ask<T extends z.ZodType>(schema: T, system: string, content: string, oidcToken: string | null): Promise<z.infer<T>> {
+async function ask<T extends z.ZodObject>(schema: T, system: string, content: string, oidcToken: string | null): Promise<z.infer<T>> {
   // One deadline for every attempt, below the route's maxDuration.
   const signal = AbortSignal.timeout(200_000);
 

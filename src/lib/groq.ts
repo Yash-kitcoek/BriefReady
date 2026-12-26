@@ -32,7 +32,7 @@ function withKnownGroups(value: unknown): unknown {
 }
 
 /** One Groq call with a strict schema. Returns null when the reply does not fit, so the caller can retry. */
-export async function askGroq<T extends z.ZodType>(apiKey: string, schema: T, system: string, content: string, signal: AbortSignal): Promise<z.infer<T> | null> {
+export async function askGroq<T extends z.ZodObject>(apiKey: string, schema: T, system: string, content: string, signal: AbortSignal): Promise<z.infer<T> | null> {
   const response = await fetch(URL, {
     method: "POST",
     signal,
@@ -60,9 +60,18 @@ export async function askGroq<T extends z.ZodType>(apiKey: string, schema: T, sy
   return read(schema, choice.message?.content);
 }
 
-function read<T extends z.ZodType>(schema: T, text: unknown): z.infer<T> | null {
+/** The model sometimes returns the bare list, one bare entry, or the list under another name. */
+function withWrapper(value: unknown, key: string): unknown {
+  if (Array.isArray(value)) return { [key]: value };
+  if (!value || typeof value !== "object" || key in value) return value;
+  const lists = Object.values(value).filter(Array.isArray);
+  if (lists.length === 1) return { [key]: lists[0] };
+  return "evidenceQuote" in value ? { [key]: [value] } : value;
+}
+
+function read<T extends z.ZodObject>(schema: T, text: unknown): z.infer<T> | null {
   try {
-    return schema.parse(withKnownGroups(JSON.parse(String(text))));
+    return schema.parse(withKnownGroups(withWrapper(JSON.parse(String(text)), Object.keys(schema.shape)[0])));
   } catch (error) {
     const fields = error instanceof z.ZodError ? error.issues.map((i) => `${i.path.join(".")} ${i.code}`).slice(0, 5).join(", ") : "not JSON";
     return rejected(`does not match schema: ${fields}`);

@@ -164,6 +164,15 @@ describe("Groq", () => {
     fetchMock.mockImplementation(async () => rejected({ decision: "definitely" }));
     expect((await post({ requestText: TEXT })).status).toBe(502);
   });
+  it("accepts the right entries in the wrong wrapper", async () => {
+    const entry = { classification: "new", requirement: "Blog", topic: "features", scopeItemId: null, evidenceQuote: "a blog", why: "w", potentialImpact: "p", impact: "low", action: "a" };
+    for (const reply of [[entry], entry, { requirements: [entry] }]) {
+      fetchMock.mockImplementation(async () => groq(JSON.stringify(reply)));
+      expect(await (await send(COMPARE, { message: "Add a blog", scope: SCOPE })).json()).toMatchObject({ changes: [{ requirement: "Blog" }] });
+    }
+    fetchMock.mockImplementation(async () => groq(JSON.stringify([{ ...entry, classification: "maybe" }])));
+    expect((await send(COMPARE, { message: "Add a blog", scope: SCOPE })).status).toBe(502);
+  });
   it("returns a safe 503 when Groq is down", async () => {
     fetchMock.mockImplementation(async () => groqError(500, "x"));
     const res = await post({ requestText: TEXT });
