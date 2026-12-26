@@ -104,7 +104,7 @@ test("full journey: vague request to protected scope", async ({ page, context })
 test("client reviews the shared brief and the answer is recorded", async ({ page, context }) => {
   await page.goto("/app");
   await page.getByRole("button", { name: "Open the example project" }).click();
-  await expect(page.getByText("Example project. Saved in this browser.")).toBeVisible();
+  await expect(page.getByText("Example project", { exact: true })).toBeVisible();
   await tab(page, "Client");
   await page.getByRole("button", { name: "Create review link" }).click();
   const link = await page.getByLabel("Review link").inputValue();
@@ -162,13 +162,19 @@ test("examples fill the box, filters work, projects can be reopened, moved and d
   await page.getByLabel("Status").selectOption("missing");
   const findings = page.getByRole("region", { name: "Findings" });
   await expect(findings.getByRole("heading", { name: /Confirmed/ })).toHaveCount(0);
-  await expect(findings.locator("blockquote")).toHaveCount(0);
+  await findings.getByRole("button", { name: /Budget/ }).click();
+  await expect(page.getByRole("region", { name: "Original request" })).toContainText("None. The request does not answer this.");
+  await expect(page.getByText("None. The request does not answer this.")).toBeInViewport();
+  await page.getByText("We may need online payments later.", { exact: true }).click();
+  await expect(page.getByRole("region", { name: "Original request" }).getByRole("heading", { name: "Online payments" })).toBeVisible();
 
   await page.getByText("More", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "Delete project" })).toBeInViewport({ ratio: 1 });
+  await noSidewaysScroll(page);
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download project file" }).click()]);
   await page.getByRole("button", { name: "New request" }).click();
   await page.getByLabel("Import project file").setInputFiles({ name: "p.json", mimeType: "application/json", buffer: Buffer.concat(await (await file.createReadStream()).toArray()) });
-  await expect(page.getByText("Example project. Saved in this browser.")).toBeVisible();
+  await expect(page.getByText("Example project", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "New request" }).click();
   const open = page.getByRole("button", { name: "Open Example: clothing shop" });
   await expect(open).toHaveCount(2);

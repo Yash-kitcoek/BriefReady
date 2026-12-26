@@ -12,92 +12,123 @@ export const STATUS: Record<Status, { label: string; icon: string; hint: string;
 };
 export const STATUSES = Object.keys(STATUS) as Status[];
 
-export function OriginalRequest({ text, findings, activeId }: { text: string; findings: Finding[]; activeId: string | null }) {
-  const segments = segment(text, rangesOf(findings, text), TONE_ORDER);
-  const firstActive = segments.findIndex((s) => activeId && s.ids.includes(activeId));
+export function Evidence({ text, findings, activeId, onSelect }: { text: string; findings: Finding[]; activeId: string | null; onSelect: (id: string) => void }) {
+  const active = findings.find((f) => f.id === activeId) ?? findings[0];
   return (
-    <section aria-labelledby="original-heading" className="card lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
-      <h2 id="original-heading" className="text-lg font-semibold">Original request</h2>
-      <p className="mt-1 text-sm text-soft">
-        <mark className="bg-confirmed-mark px-1 text-ink">Green</mark> is confirmed,{" "}
-        <mark className="bg-unclear-mark px-1 text-ink">amber</mark> is unclear.
-      </p>
-      <p className="mt-4 font-serif text-lg leading-relaxed whitespace-pre-wrap wrap-break-word">
-        {segments.map((s, i) => {
-          if (!s.tone) return s.text;
-          const active = !!activeId && s.ids.includes(activeId);
-          return (
-            <mark
-              key={i}
-              id={i === firstActive ? "active-evidence" : undefined}
-              data-active={active || undefined}
-              className={`${MARK[s.tone]} text-ink ${active ? "underline decoration-pen decoration-3 underline-offset-4" : ""}`}
-            >
-              {s.text}
-            </mark>
-          );
-        })}
-      </p>
-    </section>
+    <div className="grid items-start gap-5 lg:grid-cols-[1.25fr_1fr]">
+      <section aria-labelledby="original-heading" className="card lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="original-heading" className="text-lg font-semibold">Original request</h2>
+          <p className="text-sm text-soft"><mark className="bg-confirmed-mark px-1 text-ink">Confirmed</mark> <mark className="bg-unclear-mark px-1 text-ink">Unclear</mark></p>
+        </div>
+        <Highlighted text={text} findings={findings} activeId={active?.id ?? null} onSelect={onSelect} />
+        {active && <Detail finding={active} />}
+      </section>
+      <FindingList findings={findings} activeId={active?.id ?? null} onSelect={onSelect} />
+    </div>
   );
 }
 
-export function Findings({ findings, activeId, onSelect }: { findings: Finding[]; activeId: string | null; onSelect: (id: string) => void }) {
+function Highlighted({ text, findings, activeId, onSelect }: { text: string; findings: Finding[]; activeId: string | null; onSelect: (id: string) => void }) {
+  const segments = segment(text, rangesOf(findings, text), TONE_ORDER);
+  const firstActive = segments.findIndex((s) => activeId && s.ids.includes(activeId));
+  return (
+    <p className="mt-4 font-serif text-xl leading-loose whitespace-pre-wrap wrap-break-word">
+      {segments.map((s, i) => {
+        if (!s.tone) return s.text;
+        const active = !!activeId && s.ids.includes(activeId);
+        // Several findings can share these words: each click moves to the next one.
+        const select = () => onSelect(s.ids[(s.ids.indexOf(activeId ?? "") + 1) % s.ids.length]);
+        return (
+          <mark
+            key={i}
+            id={i === firstActive ? "active-evidence" : undefined}
+            data-active={active || undefined}
+            role="button"
+            tabIndex={0}
+            aria-pressed={active}
+            onClick={select}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(); } }}
+            className={`${MARK[s.tone]} cursor-pointer rounded-xs text-ink decoration-2 underline-offset-4 hover:underline ${active ? "underline decoration-pen decoration-3" : ""}`}
+          >
+            {s.text}
+          </mark>
+        );
+      })}
+    </p>
+  );
+}
+
+function Detail({ finding: f }: { finding: Finding }) {
+  const style = STATUS[f.status];
+  return (
+    <div id="finding-detail" aria-live="polite" className="mt-6 border-t border-line pt-5">
+      <p className="text-sm text-soft">
+        <span className={`font-medium ${style.text}`}>{DECISION_LABELS[f.decision]}</span>, {CATEGORY_LABELS[f.category].toLowerCase()}
+        {f.status !== "confirmed" && `, ${f.impact} impact`}
+      </p>
+      <h3 className="mt-0.5 text-xl font-semibold">{f.title}</h3>
+      <p className="mt-2 leading-relaxed">{f.detail}</p>
+      {f.caution && <p className="mt-1 text-unclear">{f.caution}</p>}
+      <dl className="mt-4 grid gap-x-5 gap-y-2.5 sm:grid-cols-[8.5rem_1fr]">
+        <dt className="text-soft">Client’s words</dt>
+        <dd>
+          {f.evidenceQuote ? <span className="font-serif text-lg whitespace-pre-wrap wrap-break-word">“{f.evidenceQuote}”</span> : "None. The request does not answer this."}
+          {f.conflictQuote && <span className="mt-1 block font-serif text-lg whitespace-pre-wrap wrap-break-word">but also: “{f.conflictQuote}”</span>}
+          {f.offsets.length > 1 && <span className="mt-1 block text-sm text-soft">These words appear {f.offsets.length} times. All are highlighted, so check which one applies.</span>}
+        </dd>
+        {f.whyItMatters && <><dt className="text-soft">Why it matters</dt><dd>{f.whyItMatters}</dd></>}
+        {f.ifUnresolved && <><dt className="text-soft">Possible risk</dt><dd>{f.ifUnresolved}</dd></>}
+        {f.question && <><dt className="text-soft">Ask</dt><dd className="font-medium">{f.question}</dd></>}
+      </dl>
+    </div>
+  );
+}
+
+function FindingList({ findings, activeId, onSelect }: { findings: Finding[]; activeId: string | null; onSelect: (id: string) => void }) {
   const [status, setStatus] = useState<Status | "all">("all");
   const [category, setCategory] = useState<Category | "all">("all");
   const categories = [...new Set(findings.map((f) => f.category))];
 
   return (
     <section aria-labelledby="findings-heading" className="card">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 id="findings-heading" className="text-lg font-semibold">Findings</h2>
-        <div className="flex flex-wrap gap-3 text-sm">
-          <label className="flex items-center gap-2">
-            Status
-            <select className="btn" value={status} onChange={(e) => setStatus(e.target.value as Status | "all")}>
-              <option value="all">All</option>
-              {STATUSES.map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}
-            </select>
-          </label>
-          <label className="flex items-center gap-2">
-            Category
-            <select className="btn" value={category} onChange={(e) => setCategory(e.target.value as Category | "all")}>
-              <option value="all">All</option>
-              {categories.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
-            </select>
-          </label>
-        </div>
+      <h2 id="findings-heading" className="text-lg font-semibold">Findings</h2>
+      <p className="text-sm text-soft">Pick one to see it in the request.</p>
+      <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+        <label className="font-medium">
+          Status
+          <select className="btn mt-1 w-full" value={status} onChange={(e) => setStatus(e.target.value as Status | "all")}>
+            <option value="all">All ({findings.length})</option>
+            {STATUSES.map((s) => <option key={s} value={s}>{STATUS[s].label} ({findings.filter((f) => f.status === s).length})</option>)}
+          </select>
+        </label>
+        <label className="font-medium">
+          Category
+          <select className="btn mt-1 w-full" value={category} onChange={(e) => setCategory(e.target.value as Category | "all")}>
+            <option value="all">All</option>
+            {categories.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
+          </select>
+        </label>
       </div>
 
       {STATUSES.filter((s) => status === "all" || s === status).map((s) => {
         const items = findings.filter((f) => f.status === s && (category === "all" || f.category === category));
         return (
-          <div key={s} className="mt-6">
-            <h3 className={`font-semibold ${STATUS[s].text}`}>
-              <span aria-hidden>{STATUS[s].icon}</span> {STATUS[s].label} ({items.length})
-            </h3>
-            <p className="text-sm text-soft">{STATUS[s].hint}</p>
-            {!items.length && <p className="mt-3 text-sm">No items in this section.</p>}
-            <ul className="mt-3 space-y-3">
+          <div key={s} className="mt-5">
+            <h3 className={`font-semibold ${STATUS[s].text}`}><span aria-hidden>{STATUS[s].icon}</span> {STATUS[s].label} ({items.length})</h3>
+            {!items.length && <p className="mt-2 text-sm">No items in this section.</p>}
+            <ul className="mt-2 space-y-1.5">
               {items.map((f) => (
-                <li key={f.id} className={`rounded-md border border-l-4 border-line p-3.5 ${STATUS[s].bar} ${activeId === f.id ? "bg-desk" : ""}`}>
-                  <p className="text-sm text-soft">
-                    <span className={`font-medium ${STATUS[s].text}`}>{DECISION_LABELS[f.decision]}</span>, {CATEGORY_LABELS[f.category].toLowerCase()}
-                    {s !== "confirmed" && `, ${f.impact} impact`}
-                  </p>
-                  <h4 className="font-medium">{f.title}</h4>
-                  <p className="mt-1 text-sm">{f.detail}</p>
-                  {f.caution && <p className="mt-1 text-sm text-unclear">{f.caution}</p>}
-                  {f.evidenceQuote && (
-                    <>
-                      <blockquote className="mt-2 font-serif whitespace-pre-wrap wrap-break-word">“{f.evidenceQuote}”</blockquote>
-                      {f.conflictQuote && <blockquote className="mt-1 font-serif whitespace-pre-wrap wrap-break-word">but also: “{f.conflictQuote}”</blockquote>}
-                      {f.offsets.length > 1 && <p className="mt-1 text-sm text-soft">These words appear {f.offsets.length} times. All are highlighted, so check which one applies.</p>}
-                      <button type="button" className="link mt-1" aria-pressed={activeId === f.id} aria-label={`Show in request: ${f.title}`} onClick={() => onSelect(f.id)}>
-                        Show in request
-                      </button>
-                    </>
-                  )}
+                <li key={f.id}>
+                  <button
+                    type="button"
+                    aria-pressed={activeId === f.id}
+                    onClick={() => onSelect(f.id)}
+                    className={`flex min-h-11 w-full cursor-pointer flex-wrap items-center justify-between gap-x-4 rounded-lg border border-l-4 px-3 py-2 text-left transition-colors ${STATUS[s].bar} ${activeId === f.id ? "border-ink bg-desk" : "border-line hover:bg-desk"}`}
+                  >
+                    <span className="font-medium">{f.title}</span>
+                    <span className="text-sm text-soft">{DECISION_LABELS[f.decision]}</span>
+                  </button>
                 </li>
               ))}
             </ul>

@@ -32,6 +32,12 @@ describe("evidence rules", () => {
     expect(review(proposed({ decision: "unanswered", evidenceQuote: "invented" })).findings[0].evidenceQuote).toBeNull();
   });
 
+  it("accepts typographic hyphens and quotes, and keeps the client's own characters", () => {
+    const text = "Please make it mobile-friendly. We don't need a \"blog\".";
+    const r = buildReview({ findings: [proposed({ title: "Mobile", evidenceQuote: "mobile\u2011friendly" }), proposed({ title: "Blog", topic: "features", decision: "excluded", evidenceQuote: "don\u2019t need a \u201Cblog\u201D" })] }, text, "ai");
+    expect(r.needsReview).toEqual([]);
+    expect(r.findings.map((x) => x.evidenceQuote)).toEqual(["mobile-friendly", "don't need a \"blog\""]);
+  });
   it("finds every whole-word occurrence of a repeated quote", () => {
     expect(findOffsets("form, platform, form", "form")).toEqual([0, 16]);
   });

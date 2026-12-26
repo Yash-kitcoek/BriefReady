@@ -4,7 +4,9 @@ import { basicCompare, nextBaseline, scopeFromFindings, verifyChanges } from "@/
 import { calculateEstimate, EMPTY_ESTIMATE, excludedFromEstimate } from "@/lib/estimate";
 import { fullText } from "@/lib/export";
 import { changeMessage, clarificationMessage, confirmedTitles } from "@/lib/messages";
-import { EXAMPLE_CHANGE, exampleProject, withNewReview } from "@/lib/project";
+import { basicScan } from "@/lib/basic-scan";
+import { buildReview } from "@/lib/review";
+import { createProject, EXAMPLE_CHANGE, EXAMPLES, exampleProject, withNewReview } from "@/lib/project";
 import { createResponseCode, createShare, openShare, readResponseCode } from "@/lib/share";
 import { deleteProject, listProjects, loadActive, parseProjectFile, saveProject } from "@/lib/storage";
 import type { Baseline, Comparison, ScopeItem } from "@/lib/types";
@@ -152,4 +154,13 @@ it("exports edits, the score and an honest approval line", () => {
   expect(text).toContain("Not approved by the client");
   expect(text).toContain("basic keyword scan, not AI");
   expect(text).toMatch(/Scope clarity: \d+\/100/);
+});
+
+it("names projects after the work, and repairs old cut-off names", () => {
+  const make = (text: string) => createProject({ originalRequest: text, review: buildReview(basicScan(text), text, "basic") });
+  expect(EXAMPLES.map((e) => make(e.text).name)).toEqual(["Website for small clothing business", "Website for small consulting business", "Online shop"]);
+  expect(make("Thanks for the call.").name).toBe("New project");
+  const p = make(EXAMPLES[1].text);
+  expect(parseProjectFile(JSON.stringify({ ...p, name: EXAMPLES[1].text.slice(0, 60) }))!.name).toBe("Website for small consulting business");
+  expect(parseProjectFile(JSON.stringify({ ...p, name: "My own name" }))!.name).toBe("My own name");
 });

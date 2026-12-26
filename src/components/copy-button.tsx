@@ -18,7 +18,7 @@ export function CopyButton({ text, label, name, disabled }: { text: string; labe
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <button type="button" className="btn" aria-label={name} disabled={disabled} onClick={copy}>{label}</button>
-      <span role="status" className="text-sm text-soft">
+      <span role="status" className="text-sm text-soft empty:absolute">
         {result === "copied" && "Copied to clipboard."}
         {result === "blocked" && "Clipboard access was blocked. Select and copy the text manually."}
       </span>

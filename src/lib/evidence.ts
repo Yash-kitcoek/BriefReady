@@ -13,6 +13,15 @@ export function findOffsets(text: string, quote: string): number[] {
   return offsets;
 }
 
+// One character for one character, so positions stay valid in the original text.
+const plain = (s: string) => s.replace(/[\u2010-\u2015\u2212]/g, "-").replace(/[\u2018\u2019\u02BC]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\u00A0\u2007\u202F]/g, " ");
+
+/** Models swap in typographic hyphens, quotes and spaces. Returns the client's own characters, or null if the words are not there. */
+export function clientQuote(text: string, quote: string): string | null {
+  const at = findOffsets(plain(text), plain(quote))[0];
+  return at === undefined ? null : text.slice(at, at + quote.length);
+}
+
 type Range = { id: string; start: number; end: number; tone: string };
 export type Segment = { text: string; ids: string[]; tone: string | null };
 

@@ -14,12 +14,24 @@ const freshDraft = (review: Review): Project["draft"] => ({
   brief: review.brief, checklist: review.checklist, questions: review.questions, tone: "professional", message: null,
 });
 
+/** What the client wants and who it is for, in their words: "Website for small consulting business". */
+export function projectName(originalRequest: string, review: Review): string {
+  const main = review.findings.find((f) => f.decision === "required" && f.topic === "deliverables")?.title;
+  if (!main) return "New project";
+  if (/ for /i.test(main)) return main;
+  const owner = originalRequest.match(/\bfor (?:my|our|the|a|an) ([^.,;:!?\n]{3,48}?)(?= (?:that|which|who|so|and|with|by|in|to)\b|[.,;:!?\n]|$)/i)?.[1].trim();
+  return owner ? `${main} for ${owner}` : main;
+}
+
+/** Projects saved before names were derived carry the first 60 characters of the message, cut mid-word. */
+const oldName = (originalRequest: string) => (originalRequest.split("\n").find((l) => l.trim().length > 12) ?? originalRequest).trim().slice(0, 60);
+export const withProperName = (p: Project): Project => (p.name === oldName(p.originalRequest) ? { ...p, name: projectName(p.originalRequest, p.review) } : p);
+
 export function createProject({ originalRequest, review }: AnalyzeResponse, isExample = false): Project {
-  const line = originalRequest.split("\n").find((l) => l.trim().length > 12) ?? originalRequest;
   return {
     schema: 1,
     id: crypto.randomUUID(),
-    name: isExample ? "Example: clothing shop" : line.trim().slice(0, 60),
+    name: isExample ? "Example: clothing shop" : projectName(originalRequest, review),
     isExample,
     updatedAt: new Date().toISOString(),
     originalRequest,

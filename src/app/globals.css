@@ -60,6 +60,9 @@ body {
     @apply w-full min-w-0 resize-y rounded-lg border border-line bg-paper px-3 py-2 leading-relaxed hover:border-soft;
     field-sizing: content;
   }
+  .menu-item {
+    @apply min-h-10 cursor-pointer rounded-lg px-3 text-left text-sm font-medium hover:bg-desk disabled:cursor-not-allowed disabled:opacity-50;
+  }
   .notice {
     @apply rounded-md border border-unclear bg-unclear-mark/30 p-3 text-sm;
   }

@@ -1,4 +1,4 @@
-import { findOffsets } from "./evidence";
+import { clientQuote, findOffsets } from "./evidence";
 import { onlyInAiOrder, readDecision, splitClauses, splitSentences } from "./language";
 import { TOPICS } from "./topics";
 import {
@@ -56,15 +56,15 @@ export function verifyEvidence(proposed: Extraction["findings"], requestText: st
     let caution: string | null = null;
 
     if (decision !== "unanswered") {
-      quote = item.evidenceQuote?.trim() ?? "";
+      quote = clientQuote(requestText, item.evidenceQuote?.trim() ?? "") ?? "";
       offsets = findOffsets(requestText, quote);
       if (!offsets.length || onlyInAiOrder(requestText, quote)) {
         needsReview.push(item.title);
         continue;
       }
       if (decision === "conflicting") {
-        conflictQuote = item.conflictQuote?.trim() || null;
-        if (!conflictQuote || conflictQuote === quote || !findOffsets(requestText, conflictQuote).length) {
+        conflictQuote = clientQuote(requestText, item.conflictQuote?.trim() ?? "");
+        if (!conflictQuote || conflictQuote === quote) {
           conflictQuote = null;
           decision = "ambiguous";
           caution = "Marked unclear because a second, contradicting quote could not be verified.";

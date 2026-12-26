@@ -1,5 +1,5 @@
 import { DATE_PATTERN, scanTerms } from "./basic-scan";
-import { findOffsets } from "./evidence";
+import { clientQuote, findOffsets } from "./evidence";
 import { onlyInAiOrder, splitSentences } from "./language";
 import { TOPICS } from "./topics";
 import type { Baseline, Change, Classification, CompareResponse, Comparison, Finding, ScopeItem } from "./types";
@@ -36,7 +36,7 @@ export function verifyChanges(proposed: Comparison, scope: ScopeItem[], message:
   const changes: Change[] = [];
   const needsReview: string[] = [];
   for (const change of proposed.changes) {
-    const quote = change.evidenceQuote.trim();
+    const quote = clientQuote(message, change.evidenceQuote.trim()) ?? "";
     const offsets = findOffsets(message, quote);
     if (!offsets.length || onlyInAiOrder(message, quote)) {
       needsReview.push(change.requirement);
