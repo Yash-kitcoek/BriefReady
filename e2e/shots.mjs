@@ -7,7 +7,8 @@ await Promise.all([["", 1280, 860], ["mobile-", 390, 844]].map(async ([prefix, w
   const shot = (name) => p.screenshot({ path: `docs/screenshots/${prefix}${name}.png`, fullPage: true });
   await p.goto(url);
   await shot("landing");
-  await p.click("text=Open this example project");
+  await p.goto(`${url}/app`);
+  await p.click("text=Open the example project");
   await shot("overview");
   for (const [label, name] of [["Evidence", "evidence"], ["Brief", "brief"], ["Client", "client"], ["Estimate", "estimate"], ["Scope changes", "scope-start"]]) {
     await p.getByRole("tab", { name: label, exact: true }).click();

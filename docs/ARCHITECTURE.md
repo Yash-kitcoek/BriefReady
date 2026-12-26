@@ -17,9 +17,9 @@ flowchart TD
 
 ## Frontend
 
-`page.tsx` renders the landing content on the server and passes it to `Workspace`, the client component that owns the open project. `ProjectView` shows one section at a time, picked from a sidebar (a row of tabs on small screens). All rules live in `src/lib`; components only display and edit.
+`/` is the home page, rendered on the server. `/app` holds `Workspace`, the client component that owns the open project. `ProjectView` shows one section at a time, picked from a sidebar (a row of tabs on small screens). All rules live in `src/lib`; components only display and edit.
 
-The example on the landing page is produced by the real basic scan at build time.
+The example on the home page is produced by the real basic scan at build time.
 
 ## Analysis
 

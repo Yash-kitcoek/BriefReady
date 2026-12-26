@@ -4,7 +4,7 @@ Before you start: open the live site in a clean browser window. Allow a minute b
 
 | Time | Do | Say |
 | --- | --- | --- |
-| 0:00 | Show the landing page | "A client writes: I need a modern website, maybe payments later, finish it quickly. If I quote now, I am guessing." |
+| 0:00 | Show the home page, then press **Open app** | "A client writes: I need a modern website, maybe payments later, finish it quickly. If I quote now, I am guessing." |
 | 0:20 | Press **Clothing shop**, then **Analyse request** | "This is a normal client message." |
 | 0:35 | Overview: point at the score, open **How this score was worked out** | "Every point lost is explained. It measures clarity, not success." |
 | 0:55 | On "quickly", press **See the client's words** | "Every claim links to the client's own words, and code checks the quote is really there. Payments are 'being considered', not confirmed." |
@@ -20,7 +20,7 @@ New client message:
 
 > Can we also add an admin dashboard, product inventory and payment integration?
 
-**If the network fails:** press **Open this example project**. It runs in the browser. Only the comparison needs the server.
+**If the network fails:** press **Open the example project**. It runs in the browser. Only the comparison needs the server.
 
 ## Likely questions
 

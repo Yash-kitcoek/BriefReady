@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { errorMessage } from "@/lib/errors";
 import { fullText } from "@/lib/export";
 import { createProject, exampleProject, EXAMPLES, withNewReview } from "@/lib/project";
 import { clearActive, deleteProject, listProjects, loadActive, loadInput, parseProjectFile, saveInput, saveProject } from "@/lib/storage";
 import { AnalyzeResponseSchema, MAX_LENGTH, type AnalyzeResponse, type Project } from "@/lib/types";
+import { Logo } from "./logo";
 import { ProjectView } from "./project-view";
 import { ErrorNotice, toast, Toaster, Working } from "./ui";
 
 const OFFLINE = "We couldn't reach BriefReady. Your text is still here, so please try again.";
 
-export function Workspace({ preview, sections }: { preview: ReactNode; sections: ReactNode }) {
+export function Workspace() {
   const [text, setText] = useState("");
   const [project, setProject] = useState<Project | null>(null);
   const [saved, setSaved] = useState<Project[]>([]);
@@ -116,9 +118,9 @@ export function Workspace({ preview, sections }: { preview: ReactNode; sections:
     <>
       <div className={`mx-auto px-4 pb-12 sm:px-6 print:hidden ${project ? "max-w-7xl" : "max-w-6xl"}`}>
         <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 py-3">
-          <p className="text-xl font-semibold tracking-tight">Brief<span className="bg-unclear-mark px-0.5">Ready</span></p>
+          <Logo />
           <nav aria-label="Main" className="flex flex-wrap items-center gap-4 text-sm">
-            {!project && <a href="#how-it-works" className="underline underline-offset-2">How it works</a>}
+            {!project && <Link href="/#how-it-works" className="underline underline-offset-2">How it works</Link>}
             <a href="#privacy" className="underline underline-offset-2">Privacy</a>
             {project && <button type="button" className="btn" disabled={busy} onClick={close}>New request</button>}
           </nav>
@@ -135,9 +137,9 @@ export function Workspace({ preview, sections }: { preview: ReactNode; sections:
             <>
               <div className="grid items-start gap-x-10 gap-y-8 pt-4 lg:grid-cols-[1.15fr_1fr] lg:pt-10">
                 <div>
-                  <h1 className="font-serif text-4xl leading-tight text-balance sm:text-5xl">Turn vague client requests into clear project scopes.</h1>
+                  <h1 className="font-serif text-4xl leading-tight text-balance sm:text-5xl">Paste a client request</h1>
                   <p className="mt-4 text-lg text-soft">
-                    See what your client confirmed, what is unclear and what they left out, before you quote or start building.
+                    You will see what the client confirmed, what is unclear and what they left out.
                   </p>
                   <form onSubmit={submit} className="card mt-6">
                     <label htmlFor="request" className="font-medium">Client request</label>
@@ -174,13 +176,14 @@ export function Workspace({ preview, sections }: { preview: ReactNode; sections:
                   </form>
                 </div>
                 <div>
-                  {preview}
-                  <button type="button" className="btn mt-3" disabled={busy} onClick={() => open(exampleProject())}>Open this example project</button>
-                  <p className="mt-2 text-sm text-soft">Made with the basic keyword scan. Nothing is sent to our server.</p>
-                </div>
-              </div>
+                  <section aria-labelledby="example-heading" className="card">
+                    <h2 id="example-heading" className="text-lg font-semibold">New here?</h2>
+                    <p className="mt-1 text-soft">Look around a finished project first: a clothing shop owner who wants a website.</p>
+                    <button type="button" className="btn mt-3" disabled={busy} onClick={() => open(exampleProject())}>Open the example project</button>
+                    <p className="mt-2 text-sm text-soft">Made with the basic keyword scan. Nothing is sent to our server.</p>
+                  </section>
 
-              <section aria-labelledby="saved-heading" className="card">
+              <section aria-labelledby="saved-heading" className="card mt-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 id="saved-heading" className="text-lg font-semibold">Your projects</h2>
@@ -207,7 +210,8 @@ export function Workspace({ preview, sections }: { preview: ReactNode; sections:
                   ))}
                 </ul>
               </section>
-              {sections}
+                </div>
+              </div>
             </>
           )}
         </main>

@@ -1,6 +1,5 @@
-import { Preview, Sections } from "@/components/landing";
-import { Workspace } from "@/components/workspace";
+import { Home } from "@/components/landing";
 
 export default function Page() {
-  return <Workspace preview={<Preview />} sections={<Sections />} />;
+  return <Home />;
 }

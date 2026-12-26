@@ -6,7 +6,7 @@ const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: t
 const noSidewaysScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
 async function analyse(page: Page, text = DEMO) {
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByLabel("Client request").fill(text);
   await page.getByRole("button", { name: "Analyse request" }).click();
   await expect(page.getByRole("heading", { name: "Scope clarity" })).toBeVisible({ timeout: 100_000 });
@@ -102,8 +102,8 @@ test("full journey: vague request to protected scope", async ({ page, context })
 });
 
 test("client reviews the shared brief and the answer is recorded", async ({ page, context }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Open this example project" }).click();
+  await page.goto("/app");
+  await page.getByRole("button", { name: "Open the example project" }).click();
   await expect(page.getByText("Example project. Saved in this browser.")).toBeVisible();
   await tab(page, "Client");
   await page.getByRole("button", { name: "Create review link" }).click();
@@ -133,7 +133,7 @@ test("client reviews the shared brief and the answer is recorded", async ({ page
 
 test("a provider failure keeps the text and can be retried", async ({ page }) => {
   await page.route("**/api/analyze", (r) => r.fulfill({ status: 503, json: { error: "We couldn't analyse this right now." } }), { times: 1 });
-  await page.goto("/");
+  await page.goto("/app");
   await expect(page.getByRole("button", { name: "Analyse request" })).toBeDisabled();
   await page.getByLabel("Client request").fill("Build a <b>modern</b> website.");
   await page.getByRole("button", { name: "Analyse request" }).click();
@@ -147,13 +147,13 @@ test("a provider failure keeps the text and can be retried", async ({ page }) =>
 });
 
 test("examples fill the box, filters work, projects can be reopened, moved and deleted", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/app");
   for (const name of ["Clothing shop", "Consulting firm", "Bakery orders"]) {
     await page.getByRole("button", { name, exact: true }).click();
     await expect(page.getByLabel("Client request")).not.toHaveValue("");
   }
   await noSidewaysScroll(page);
-  await page.getByRole("button", { name: "Open this example project" }).click();
+  await page.getByRole("button", { name: "Open the example project" }).click();
 
   // Keyboard: arrow keys move between tabs
   await page.getByRole("tab", { name: "Overview" }).focus();
@@ -186,7 +186,9 @@ for (const [name, width, height] of [["small phone", 320, 640], ["tablet", 768, 
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await noSidewaysScroll(page);
-    await page.getByRole("button", { name: "Open this example project" }).click();
+    await page.goto("/app");
+    await noSidewaysScroll(page);
+    await page.getByRole("button", { name: "Open the example project" }).click();
     for (const t of ["Overview", "Evidence", "Brief", "Client", "Scope changes", "Estimate"]) {
       await tab(page, t);
       await noSidewaysScroll(page);
@@ -196,15 +198,30 @@ for (const [name, width, height] of [["small phone", 320, 640], ["tablet", 768, 
 
 test("the firewall's own 429 reply is shown as a message", async ({ page }) => {
   await page.route("**/api/*", (r) => r.fulfill({ status: 429, json: { error: { code: "429", message: "Too Many Requests", id: "x" } } }));
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByLabel("Client request").fill("Build a website.");
   await page.getByRole("button", { name: "Analyse request" }).click();
   await expect(page.getByText("Please wait up to 10 minutes")).toBeVisible();
   await expect(page.getByLabel("Client request")).toHaveValue("Build a website.");
-  await page.getByRole("button", { name: "Open this example project" }).click();
+  await page.getByRole("button", { name: "Open the example project" }).click();
   await tab(page, "Scope changes");
   await page.getByRole("button", { name: "Save as version 1" }).click();
   await page.getByRole("button", { name: "Use the example message" }).click();
   await page.getByRole("button", { name: "Compare with scope" }).click();
   await expect(page.getByText("Please wait up to 10 minutes")).toBeVisible();
+});
+
+test("the home page explains the app and Open app leads to it", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("clear project scopes");
+  for (const name of ["Overview", "Evidence", "Brief", "Client", "Scope changes", "Estimate"]) await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  for (const image of await page.getByRole("img").all()) {
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => image.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThan(0);
+  }
+  await page.getByRole("banner").getByRole("link", { name: "Open app" }).click();
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByLabel("Client request")).toBeEnabled();
+  await page.getByRole("link", { name: "BriefReady home" }).click();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Open app" })).toBeVisible();
 });
