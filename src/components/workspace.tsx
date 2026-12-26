@@ -17,6 +17,7 @@ export function Workspace({ preview, sections }: { preview: ReactNode; sections:
   const [saved, setSaved] = useState<Project[]>([]);
   const [saveFailed, setSaveFailed] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -25,11 +26,14 @@ export function Workspace({ preview, sections }: { preview: ReactNode; sections:
     setProject(loadActive());
     setText(loadInput());
     setSaved(listProjects());
+    setReady(true);
   }, []);
   useEffect(() => {
     if (project) setSaveFailed(!saveProject(project));
   }, [project]);
 
+  // Before the page is interactive a click would be lost, so the controls start disabled.
+  const busy = loading || !ready;
   const length = text.trim().length;
 
   function type(value: string) {
@@ -116,7 +120,7 @@ export function Workspace({ preview, sections }: { preview: ReactNode; sections:
           <nav aria-label="Main" className="flex flex-wrap items-center gap-4 text-sm">
             {!project && <a href="#how-it-works" className="underline underline-offset-2">How it works</a>}
             <a href="#privacy" className="underline underline-offset-2">Privacy</a>
-            {project && <button type="button" className="btn" disabled={loading} onClick={close}>New request</button>}
+            {project && <button type="button" className="btn" disabled={busy} onClick={close}>New request</button>}
           </nav>
         </header>
 
@@ -143,7 +147,7 @@ export function Workspace({ preview, sections }: { preview: ReactNode; sections:
                       className="field mt-2 max-h-[60vh] min-h-44 font-serif text-lg"
                       placeholder="Hi, I need a website for..."
                       value={text}
-                      disabled={loading}
+                      disabled={busy}
                       aria-describedby="request-help request-count"
                       onChange={(e) => type(e.target.value)}
                     />
@@ -152,7 +156,7 @@ export function Workspace({ preview, sections }: { preview: ReactNode; sections:
                         {length.toLocaleString("en")} / {MAX_LENGTH.toLocaleString("en")} characters
                         {length > MAX_LENGTH && ". Please shorten the request."}
                       </p>
-                      <button type="submit" className="btn btn-primary" disabled={!length || length > MAX_LENGTH || loading}>
+                      <button type="submit" className="btn btn-primary" disabled={!length || length > MAX_LENGTH || busy}>
                         {loading ? "Analysing..." : "Analyse request"}
                       </button>
                     </div>
@@ -164,14 +168,14 @@ export function Workspace({ preview, sections }: { preview: ReactNode; sections:
                     <div className="mt-4 border-t border-line pt-3">
                       <p className="text-sm font-medium">Try an example</p>
                       <div className="mt-2 flex flex-wrap gap-2">
-                        {EXAMPLES.map((x) => <button key={x.label} type="button" className="btn" disabled={loading} onClick={() => type(x.text)}>{x.label}</button>)}
+                        {EXAMPLES.map((x) => <button key={x.label} type="button" className="btn" disabled={busy} onClick={() => type(x.text)}>{x.label}</button>)}
                       </div>
                     </div>
                   </form>
                 </div>
                 <div>
                   {preview}
-                  <button type="button" className="btn mt-3" disabled={loading} onClick={() => open(exampleProject())}>Open this example project</button>
+                  <button type="button" className="btn mt-3" disabled={busy} onClick={() => open(exampleProject())}>Open this example project</button>
                   <p className="mt-2 text-sm text-soft">Made with the basic keyword scan. Nothing is sent to our server.</p>
                 </div>
               </div>
@@ -184,7 +188,7 @@ export function Workspace({ preview, sections }: { preview: ReactNode; sections:
                   </div>
                   <label className="btn focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-pen">
                     Import project file
-                    <input type="file" accept="application/json,.json" className="sr-only" disabled={loading} onChange={importFile} />
+                    <input type="file" accept="application/json,.json" className="sr-only" disabled={busy} onChange={importFile} />
                   </label>
                 </div>
                 {!saved.length && <p className="mt-4">No saved projects yet. Analyse a request to create one.</p>}
@@ -196,8 +200,8 @@ export function Workspace({ preview, sections }: { preview: ReactNode; sections:
                         <p className="text-sm text-soft">Updated {new Date(p.updatedAt).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" })}</p>
                       </div>
                       <div className="flex gap-2">
-                        <button type="button" className="btn" aria-label={`Open ${p.name}`} disabled={loading} onClick={() => open(p)}>Open</button>
-                        <button type="button" className="btn" aria-label={`Delete ${p.name}`} disabled={loading} onClick={() => remove(p)}>Delete</button>
+                        <button type="button" className="btn" aria-label={`Open ${p.name}`} disabled={busy} onClick={() => open(p)}>Open</button>
+                        <button type="button" className="btn" aria-label={`Delete ${p.name}`} disabled={busy} onClick={() => remove(p)}>Delete</button>
                       </div>
                     </li>
                   ))}
