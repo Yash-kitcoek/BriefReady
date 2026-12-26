@@ -29,13 +29,13 @@ This limits prompt injection but does not rule it out. The basic scan does not u
 - **Vercel Firewall:** one rule, "Limit API per address", live since 25 December 2026, allows 40 calls to `/api/` per 10 minutes from one IP address, before a call reaches the app. Recreate it with `vercel firewall rules add "Limit API per address" --condition '{"type":"path","op":"pre","value":"/api/"}' --action rate_limit --rate-limit-requests 40 --rate-limit-window 600 --yes`, then `vercel firewall publish`.
 - **In the app:** 30 calls per 10 minutes per address, counted separately in each server instance. This is a backup, not a guarantee.
 
-Neither caps total spending. Before turning AI on for a public link, set a budget in Vercel AI Gateway.
+Neither caps total spending. Groq's free tier has its own limits and no bill. For a paid provider, set a budget there before opening the link to the public.
 
 ## Where data goes
 
 | Data | Where | How to remove it |
 | --- | --- | --- |
-| Request and new messages | Server memory during the call; the AI provider for AI reviews | Not kept by BriefReady; the provider's own policy applies |
+| Request and new messages | Server memory during the call; Groq or Anthropic for AI reviews | Not kept by BriefReady; the provider's own policy applies |
 | Projects and edits | This browser, unencrypted | Delete the project, or clear site data |
 | Shared brief | Inside the link | Cannot be withdrawn |
 | Logs | Route, error name and status code only | |

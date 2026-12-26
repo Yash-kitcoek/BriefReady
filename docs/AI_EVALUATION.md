@@ -2,7 +2,7 @@
 
 ## Status
 
-**Only the basic keyword scan has been measured.** AI reviews have not run against a real model, because the Vercel account has no AI credit yet. No accuracy claim is made for them.
+**Only the basic keyword scan has been measured.** AI reviews have not run against a real model, because no AI key is set yet. No accuracy claim is made for them.
 
 ## Dataset
 

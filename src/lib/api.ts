@@ -1,6 +1,6 @@
 import "server-only";
 import type { z } from "zod";
-import { InvalidModelOutput, ProviderNotConfigured } from "./provider";
+import { InvalidModelOutput, ProviderUnavailable } from "./provider-errors";
 import { isRateLimited } from "./rate-limit";
 import { MAX_LENGTH } from "./types";
 
@@ -30,14 +30,14 @@ export async function readInput<T extends z.ZodType>(req: Request, schema: T, te
   return input.data;
 }
 
-/** Runs the AI path. Only an unusable account falls back to keyword rules; other failures are reported. */
+/** Runs the AI path. Only an unusable account or a used-up limit falls back to keyword rules; other failures are reported. */
 export async function withFallback(route: string, ai: () => Promise<Response>, basic: () => Response): Promise<Response> {
   try {
     return await ai();
   } catch (error) {
     // Only the error name and status: messages can echo the client's text.
     console.error(route, "failed", (error as Error).name, (error as { status?: number }).status ?? "");
-    if (error instanceof ProviderNotConfigured) return basic();
+    if (error instanceof ProviderUnavailable) return basic();
     if (error instanceof InvalidModelOutput) return fail(502, "We couldn't validate the analysis. Please try again.");
     return fail(503, "We couldn't analyse this right now. Your text is still here, so please try again.");
   }

@@ -6,7 +6,7 @@ Decisions with evidence and context checks, clarity score, critical gaps, client
 
 ## Not done
 
-- **Real AI measurement.** Needs credit on the Vercel account or an Anthropic key.
+- **Real AI measurement.** Needs a Groq or Anthropic key.
 - **Server-stored review links.** Would allow revocation and automatic answers. Needs a database and access control.
 - **Live progress during analysis.** The page shows elapsed time, not stages, because the server does not report stages.
 

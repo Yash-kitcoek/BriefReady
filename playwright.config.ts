@@ -19,6 +19,6 @@ export default defineConfig({
         command: "npx next start -p 3100",
         url: baseURL,
         // Blank credentials: the browser tests must never call a paid model.
-        env: { AI_PROVIDER_API_KEY: "", VERCEL_OIDC_TOKEN: "" },
+        env: { AI_PROVIDER_API_KEY: "", GROQ_API_KEY: "", VERCEL_OIDC_TOKEN: "" },
       },
 });

@@ -66,7 +66,7 @@ export function ProjectView({ project, update, heading, saveFailed, loading, err
       {saveFailed && <ErrorNotice message="This browser could not save the project. Download the project file so you do not lose your work." />}
       {review.mode === "basic" && (
         <p className="notice">
-          <strong>Basic scan, not a full analysis.</strong> {project.isExample ? "This example" : "The AI provider is not available, so this"} uses keyword rules. It can miss points and misread context, so check every line against the request.
+          <strong>Basic scan, not a full analysis.</strong> {project.isExample ? "This example" : "AI is off or its limit is used up, so this"} uses keyword rules. It can miss points and misread context, so check every line against the request.
         </p>
       )}
       {review.needsReview.length > 0 && (

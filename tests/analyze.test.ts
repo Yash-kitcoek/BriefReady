@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/analyze/route";
 import { POST as COMPARE } from "@/app/api/compare/route";
 import { proposed } from "./helpers";
@@ -27,6 +27,8 @@ const post = (body: unknown, headers?: Record<string, string>) => send(POST, bod
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
   vi.stubEnv("AI_PROVIDER_API_KEY", "test-key");
+  vi.stubEnv("GROQ_API_KEY", "");
+  vi.stubEnv("AI_PROVIDER_MODEL", "");
   vi.stubEnv("VERCEL_OIDC_TOKEN", "");
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -120,3 +122,50 @@ it("falls back to a labelled basic comparison without credentials", async () => 
 
 it.each([["no scope", { message: "x", scope: [] }, 400], ["a bad kind", { message: "x", scope: [{ ...SCOPE[0], kind: "maybe" }] }, 400], ["a long message", { message: "a".repeat(12_001), scope: SCOPE }, 413]])(
   "compare rejects %s", async (_, body, status) => expect((await send(COMPARE, body)).status).toBe(status));
+
+describe("Groq", () => {
+  const groq = (content: string, finish_reason = "stop") => Response.json({ choices: [{ finish_reason, message: { content } }] });
+  const groqError = (status: number, code: string) => Response.json({ error: { message: "secret detail", code } }, { status });
+  beforeEach(() => { vi.stubEnv("AI_PROVIDER_API_KEY", ""); vi.stubEnv("GROQ_API_KEY", "groq-key"); });
+
+  it("returns a verified review through a strict schema, ahead of the gateway token", async () => {
+    fetchMock.mockImplementation(async () => groq(JSON.stringify(good)));
+    const { review } = await (await post({ requestText: TEXT }, { "x-vercel-oidc-token": "oidc" })).json();
+    expect(review).toMatchObject({ mode: "ai", needsReview: ["Booking system"] });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe("https://api.groq.com/openai/v1/chat/completions");
+    expect(new Headers(init!.headers).get("authorization")).toBe("Bearer groq-key");
+    const { strict, schema } = JSON.parse(String(init!.body)).response_format.json_schema;
+    expect(strict).toBe(true);
+    const item = schema.properties.findings.items;
+    expect(item.additionalProperties).toBe(false);
+    expect(item.required.toSorted()).toEqual(Object.keys(item.properties).toSorted());
+  });
+  it("compares scope changes", async () => {
+    fetchMock.mockImplementation(async () => groq(JSON.stringify({ changes: [{ classification: "new", requirement: "Blog", topic: "features", scopeItemId: null, evidenceQuote: "a blog", why: "w", potentialImpact: "p", impact: "low", action: "a" }] })));
+    expect(await (await send(COMPARE, { message: "Add a blog", scope: SCOPE })).json()).toMatchObject({ mode: "ai", changes: [{ requirement: "Blog" }] });
+  });
+  it.each([401, 413, 429])("uses the labelled basic scan on %i, without retrying", async (status) => {
+    fetchMock.mockImplementation(async () => groqError(status, "x"));
+    expect((await (await post({ requestText: TEXT })).json()).review.mode).toBe("basic");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it.each([["broken JSON", () => groq("{")], ["the wrong shape", () => groq("{}")], ["a cut-off reply", () => groq(JSON.stringify(good), "length")], ["a schema failure", () => groqError(400, "json_validate_failed")]])(
+    "retries %s once, then returns 502", async (_, reply) => {
+      fetchMock.mockImplementation(async () => reply());
+      expect((await post({ requestText: TEXT })).status).toBe(502);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+  it("returns a safe 503 when Groq is down", async () => {
+    fetchMock.mockImplementation(async () => groqError(500, "x"));
+    const res = await post({ requestText: TEXT });
+    expect(res.status).toBe(503);
+    expect(await res.text()).not.toContain("secret");
+  });
+  it("prefers an Anthropic key when both are set", async () => {
+    vi.stubEnv("AI_PROVIDER_API_KEY", "test-key");
+    fetchMock.mockImplementation(async () => message(JSON.stringify(good)));
+    await post({ requestText: TEXT });
+    expect(String(fetchMock.mock.calls[0][0])).toContain("api.anthropic.com");
+  });
+});

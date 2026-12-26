@@ -37,13 +37,15 @@ npm run dev
 
 It works without any key, using the basic keyword scan. For AI reviews, use one of:
 
+- **Groq, free tier:** set `GROQ_API_KEY`. The free tier allows 100 requests a day and about one review a minute. Past that, the basic scan answers and says so.
 - **Vercel AI Gateway:** on Vercel no key is needed, but the team must have a card on file or gateway credit.
 - **Your own Anthropic key:** copy `.env.example` to `.env.local` and set `AI_PROVIDER_API_KEY`.
 
 | Variable | Purpose |
 | --- | --- |
-| `AI_PROVIDER_API_KEY` | Optional. Anthropic API key, used only on the server |
-| `AI_PROVIDER_MODEL` | Optional. Replaces the default, Claude Opus 5.6, which needs 30-day data retention at the provider |
+| `GROQ_API_KEY` | Optional. Groq API key, used only on the server |
+| `AI_PROVIDER_API_KEY` | Optional. Anthropic API key, used only on the server. Wins if both are set |
+| `AI_PROVIDER_MODEL` | Optional. Replaces the default model: `openai/gpt-oss-120b` on Groq, or Claude Opus 5.6, which needs 30-day data retention at the provider |
 
 ## Test it
 
@@ -67,11 +69,11 @@ For a new project, also add the rate-limit rule described in [docs/SECURITY.md](
 
 ## Built with
 
-Next.js 16, React 19 and TypeScript for one codebase with a server side; Zod so model output, saved projects and shared links are checked against the same schemas; the Anthropic SDK for structured output; Tailwind CSS 4; Vitest, Testing Library and Playwright. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how they fit together.
+Next.js 16, React 19 and TypeScript for one codebase with a server side; Zod so model output, saved projects and shared links are checked against the same schemas; the Anthropic SDK or Groq's API for structured output; Tailwind CSS 4; Vitest, Testing Library and Playwright. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how they fit together.
 
 ## AI use
 
-- **In the product:** Claude proposes findings and scope changes. Code checks every quote, corrects statuses the wording does not support, and builds the brief, score, questions and messages. Without a usable AI account, keyword rules run instead and the page says so.
+- **In the product:** an AI model (gpt-oss-120b on Groq, or Claude) proposes findings and scope changes. Code checks every quote, corrects statuses the wording does not support, and builds the brief, score, questions and messages. Without a usable AI account, keyword rules run instead and the page says so.
 - **To build it:** the code, tests, documents and benchmark labels were written with Claude Code.
 
 ## Privacy
@@ -81,7 +83,7 @@ Analysed text goes to the server and, for AI reviews, to the AI provider. BriefR
 ## Limits
 
 - A checked quote proves the words are there, not that they were understood correctly.
-- **The AI path has only been tested with mocked replies**, because the account has no AI credit yet. Benchmark numbers are for the basic scan.
+- **The AI path has only been tested with mocked replies**, because no AI key is set yet. Benchmark numbers are for the basic scan.
 - English only. One request at a time, with no attachments.
 - Projects do not sync between devices.
 - Client answers travel as a code the client sends back. This is not a legal signature.

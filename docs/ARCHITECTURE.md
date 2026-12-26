@@ -6,7 +6,7 @@ flowchart TD
   UI -->|new message + agreed scope| C[POST /api/compare]
   A & C --> V[api.ts: type, size, shape, rate limit]
   V --> P{Usable AI account?}
-  P -->|yes| M[Claude, structured output]
+  P -->|yes| M[Groq or Claude, structured output]
   P -->|no| B[Keyword rules]
   M & B --> E[Quote check, context check, grouping]
   E --> UI
@@ -24,7 +24,7 @@ The example on the landing page is produced by the real basic scan at build time
 ## Analysis
 
 1. `api.ts` checks content type, size and shape, then the rate limit.
-2. `provider.ts` sends the text to Claude inside a randomly named marker, with a Zod schema for the reply. A reply that does not fit is retried once. All attempts share a 200-second limit.
+2. `provider.ts` sends the text to the AI inside a randomly named marker, with a Zod schema for the reply. It uses an Anthropic key if set, then a Groq key (`groq.ts`), then Vercel AI Gateway. A reply that does not fit is retried once. All attempts share a 200-second limit.
 3. The model gives each point a **decision**: required, excluded, tentative, conditional, ambiguous, conflicting or unanswered. Code derives the status from it, so the two cannot disagree.
 4. `review.ts` checks the evidence, then builds the brief, checklist and questions. The model writes none of those three.
 
@@ -72,7 +72,7 @@ The brief is compressed into the part of the link after `#`, which browsers do n
 
 | Cause | What the user gets |
 | --- | --- |
-| No AI credentials, or the account is refused | Basic result, labelled |
+| No AI credentials, the account is refused, or a Groq limit is used up | Basic result, labelled |
 | Provider down or too slow | Error with retry; the text stays |
 | Reply does not fit the schema twice | Error with retry |
 | Browser cannot save | Warning to download the project file |

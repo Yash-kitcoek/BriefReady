@@ -3,12 +3,10 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
 import { findVagueTerms } from "./basic-scan";
+import { askGroq } from "./groq";
+import { InvalidModelOutput, ProviderUnavailable } from "./provider-errors";
 import { TOPICS } from "./topics";
 import { ComparisonSchema, ExtractionSchema, type ScopeItem } from "./types";
-
-/** No credentials, or the provider refuses the account (bad key, no credit). Retrying will not help. */
-export class ProviderNotConfigured extends Error { name = "ProviderNotConfigured"; }
-export class InvalidModelOutput extends Error { name = "InvalidModelOutput"; }
 
 const TOPIC_LIST = Object.entries(TOPICS).map(([key, t]) => `${key} (${t.label.toLowerCase()})`).join(", ");
 
@@ -66,7 +64,7 @@ function createClient(oidcToken: string | null) {
       model: "claude-opus-5-6",
     };
   const authToken = oidcToken || process.env.VERCEL_OIDC_TOKEN;
-  if (!authToken) throw new ProviderNotConfigured("No AI credentials");
+  if (!authToken) throw new ProviderUnavailable("No AI credentials");
   return {
     // apiKey: null stops the SDK sending a developer's ANTHROPIC_API_KEY to the gateway.
     client: new Anthropic({ ...options, apiKey: null, authToken, baseURL: "https://ai-gateway.vercel.sh" }),
@@ -75,16 +73,24 @@ function createClient(oidcToken: string | null) {
 }
 
 async function ask<T extends z.ZodType>(schema: T, system: string, content: string, oidcToken: string | null): Promise<z.infer<T>> {
-  const { client, model } = createClient(oidcToken);
   // One deadline for every attempt, below the route's maxDuration.
   const signal = AbortSignal.timeout(200_000);
 
+  // An Anthropic key wins if both are set. Vercel always supplies a gateway token, so that comes last.
+  const groqKey = process.env.AI_PROVIDER_API_KEY ? undefined : process.env.GROQ_API_KEY;
+  const anthropic = groqKey ? null : createClient(oidcToken);
+
   // Second attempt only when the first reply does not match the schema.
   for (let attempt = 0; attempt < 2; attempt++) {
+    if (!anthropic) {
+      const result = await askGroq(groqKey!, schema, system, content, signal);
+      if (result) return result;
+      continue;
+    }
     try {
-      const response = await client.messages.parse(
+      const response = await anthropic.client.messages.parse(
         {
-          model: process.env.AI_PROVIDER_MODEL || model,
+          model: process.env.AI_PROVIDER_MODEL || anthropic.model,
           max_tokens: 12_000,
           system,
           output_config: { effort: "low", format: zodOutputFormat(schema) },
@@ -96,7 +102,7 @@ async function ask<T extends z.ZodType>(schema: T, system: string, content: stri
     } catch (error) {
       if (error instanceof Anthropic.APIError) {
         const refused = [401, 402, 403].includes(error.status ?? 0) || /credit balance/i.test(error.message);
-        throw refused ? new ProviderNotConfigured(`Provider refused the account (${error.status})`) : error;
+        throw refused ? new ProviderUnavailable("Provider refused the account", error.status) : error;
       }
       if (!(error instanceof Anthropic.AnthropicError)) throw error;
     }

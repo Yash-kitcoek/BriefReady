@@ -210,7 +210,7 @@ export function Workspace({ preview, sections }: { preview: ReactNode; sections:
 
         <footer id="privacy" className="mt-10 scroll-mt-6 border-t border-line pt-6 text-sm text-soft">
           <div className="grid gap-6 md:grid-cols-3">
-            <p><strong className="text-ink">Privacy.</strong> Analysing sends your text to our server and, for AI reviews, to Anthropic’s Claude model. BriefReady does not store or log it there. The AI provider may keep it for a limited time under its own policy, so remove confidential details first.</p>
+            <p><strong className="text-ink">Privacy.</strong> Analysing sends your text to our server and, for AI reviews, to an AI provider (Groq or Anthropic, depending on how this site is set up). BriefReady does not store or log it there. The AI provider may keep it for a limited time under its own policy, so remove confidential details first.</p>
             <p><strong className="text-ink">Saved projects.</strong> Drafts stay in this browser, unencrypted. Anyone who can use this browser profile can read them. Delete a project here when you no longer need it.</p>
             <p><strong className="text-ink">Limits.</strong> A checked quote proves the words are in the message, not that they were understood correctly. Read every draft before you share it.</p>
           </div>
