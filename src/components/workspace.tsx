@@ -110,7 +110,7 @@ export function Workspace({ preview, sections }: { preview: ReactNode; sections:
 
   return (
     <>
-      <div className="mx-auto max-w-6xl px-4 pb-12 sm:px-6 print:hidden">
+      <div className={`mx-auto px-4 pb-12 sm:px-6 print:hidden ${project ? "max-w-7xl" : "max-w-6xl"}`}>
         <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 py-3">
           <p className="text-xl font-semibold tracking-tight">Brief<span className="bg-unclear-mark px-0.5">Ready</span></p>
           <nav aria-label="Main" className="flex flex-wrap items-center gap-4 text-sm">
