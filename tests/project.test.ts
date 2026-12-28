@@ -53,6 +53,11 @@ describe("scope comparison", () => {
   it("rejects a change whose quote is not in the message", () => expect(verify({ evidenceQuote: "build X" })).toMatchObject({ changes: [], needsReview: ["X"] }));
   it("asks for review when the model links to an item that does not exist", () => expect(verify({ classification: "existing", scopeItemId: "nope" }).changes[0]).toMatchObject({ classification: "uncertain", scopeItemId: null }));
   it("does not accept 'existing' for something never agreed", () => expect(verify({ classification: "existing", scopeItemId: "pay" }).changes[0].classification).toBe("new"));
+  it("links a new request to an earlier maybe when the model forgets to", () => {
+    expect(verify({ topic: "payments" }).changes[0]).toMatchObject({ classification: "new", scopeItemId: "pay", originalState: "Raised earlier but never agreed: Card payments" });
+    expect(verify({ topic: "features" }).changes[0].scopeItemId).toBeNull();
+    expect(verify({ topic: "deadline" }).changes[0].scopeItemId).toBeNull();
+  });
   it("does not call an agreed item new", () => expect(verify({ classification: "new", scopeItemId: "home" }).changes[0].classification).toBe("uncertain"));
 });
 

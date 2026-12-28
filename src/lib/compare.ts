@@ -52,8 +52,10 @@ export function verifyChanges(proposed: Comparison, scope: ScopeItem[], message:
       needsReview.push(change.requirement);
       continue;
     }
-    const item = scope.find((s) => s.id === change.scopeItemId);
     let { classification, why } = change;
+    // The model sometimes forgets to link a new request to an earlier maybe or exclusion about the same single decision.
+    const item = scope.find((s) => s.id === change.scopeItemId)
+      ?? (classification === "new" && TOPICS[change.topic].single ? scope.find((s) => s.topic === change.topic && s.kind !== "included") : undefined);
     if (!item && classification !== "new" && classification !== "uncertain") {
       classification = "uncertain";
       why = `${why} No matching item was found in the scope, so please check this one.`;
