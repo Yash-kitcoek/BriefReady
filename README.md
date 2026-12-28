@@ -21,9 +21,11 @@ A general AI chat makes this worse, because it fills gaps with sensible-sounding
 
 An optional project type (website, online shop, mobile app or UI/UX design) adds questions that matter for that kind of work. It also has an estimate built from your own hours and rate, Markdown export, print, project files and drafts saved in the browser.
 
-| Evidence | Scope changes |
+A dashboard lists every project with its status and warns about client requests outside an agreed scope. Saved scopes, default rates and a dark theme are included, and it all works on a phone.
+
+| Dashboard | Evidence |
 | --- | --- |
-| ![Evidence view](docs/screenshots/evidence.png) | ![Scope change view](docs/screenshots/scope-changes.png) |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Evidence view](docs/screenshots/evidence.png) |
 
 ## Run it
 

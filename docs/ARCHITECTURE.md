@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart TD
-  UI[Workspace in the browser] -->|request text| A[POST /api/analyze]
+  UI[App pages in the browser] -->|request text| A[POST /api/analyze]
   UI -->|new message + agreed scope| C[POST /api/compare]
   A & C --> V[api.ts: type, size, shape, rate limit]
   V --> P{Usable AI account?}
@@ -17,7 +17,18 @@ flowchart TD
 
 ## Frontend
 
-`/` is the home page, rendered on the server. `/app` holds `Workspace`, the client component that owns the open project. `ProjectView` shows one section at a time, picked from a sidebar (a row of tabs on small screens). All rules live in `src/lib`; components only display and edit.
+| Address | Page |
+| --- | --- |
+| `/` | Home, rendered on the server |
+| `/app` | Dashboard: every project, its status and scope alerts |
+| `/app/new` | Paste a request and analyse it |
+| `/app/project?id=...&tab=...` | One project, with its sections in the sidebar |
+| `/app/scopes`, `/app/settings` | Agreed scopes, and defaults for new projects |
+| `/review` | What the client sees |
+
+`Shell` is the frame around the app pages. Project ids are only known in the browser, so the pages are static and read them there. All rules live in `src/lib`; components only display and edit. Colours are tokens in `globals.css`, with one set for light and one for dark.
+
+Next.js keeps a page alive after you leave it. `ProjectPage` therefore saves inside each edit, starting from the saved copy of that project, and never from an effect: an effect that runs again could bring back a deleted project.
 
 The example on the home page is produced by the real basic scan at build time.
 
@@ -77,7 +88,7 @@ A version is a list of included, excluded and undecided items. Undecided items m
 
 ## Saving
 
-`storage.ts` keeps each project under its own browser storage key and checks it with Zod when it is read. The analysis (`review`) is never edited. Edits live in `draft`. Replace this one file to add a database.
+`storage.ts` keeps each project under its own browser storage key and checks it with Zod when it is read. If the browser refuses to save, the project is kept in memory so moving between pages does not lose it. The analysis (`review`) is never edited. Edits live in `draft`. Replace this one file to add a database.
 
 ## Client review
 
