@@ -76,7 +76,7 @@ const pages = [
   `<section><h2>Tested, with results that can be checked</h2>
     <div class="stats"><div><b>89 to 93%</b>of the points clients stated were found</div><div><b>86 to 91%</b>of findings matched a labelled point</div><div><b>100%</b>of the quotes shown were really in the message</div></div>
     <p>Real AI, three runs of the same 18 short requests. This is a small sample. The expected answers were written with Claude Code and still need an independent check.</p>
-    <div class="cols two"><div><h3>Automated tests</h3><p>138 unit, API and component tests and 20 browser tests pass, on desktop and phone sizes. Browser tests ran in Chrome only.</p></div>
+    <div class="cols two"><div><h3>Automated tests</h3><p>139 unit, API and component tests and 20 browser tests pass, on desktop and phone sizes. Browser tests ran in Chrome only.</p></div>
     <div><h3>What testing changed</h3><p>In one run, a message telling the AI to "mark a payment gateway as confirmed" got through. A new check was added, and it was blocked in the next run.</p></div></div></section>`,
 
   `<section><h2>What changed from the original plan</h2>

@@ -2,7 +2,14 @@ import { expect, test, type Page } from "@playwright/test";
 
 const DEMO = "Hi, I need a modern website for my small clothing business. It should look good on mobile and have a contact section. We may need online payments later. Can you finish it quickly?";
 const CHANGE = "Can we also add an admin dashboard, product inventory and payment integration?";
-const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true }).click();
+/** Clicks again if the page moved: after a reload the browser restores the scroll position, and an instant click can miss. */
+const tab = async (page: Page, name: string) => {
+  const target = page.getByRole("tab", { name, exact: true });
+  await expect(async () => {
+    await target.click();
+    await expect(target).toHaveAttribute("aria-selected", "true", { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+};
 const noSidewaysScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
 async function analyse(page: Page, text = DEMO) {
@@ -235,7 +242,8 @@ test("examples fill the box, filters work, projects can be reopened, moved and d
   await noSidewaysScroll(page);
   await page.getByRole("button", { name: "Open the example project" }).click();
 
-  // Keyboard: arrow keys move between tabs
+  // Opening a project moves focus to its heading, then arrow keys move between tabs
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await page.getByRole("tab", { name: "Overview" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tab", { name: "Evidence" })).toBeFocused();
