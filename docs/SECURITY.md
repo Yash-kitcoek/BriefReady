@@ -42,4 +42,4 @@ Neither caps total spending. Groq's free tier has its own limits and no bill. Fo
 
 ## Client review links
 
-Anyone with the link can read the brief, and it may stay in chat or browser history. The 14-day expiry is checked by the page, so it stops ordinary use but not a determined reader. The response code proves which brief was answered, not who answered. Treat approvals as a record of a conversation. Server-stored links with real revocation need a database; see [ROADMAP.md](ROADMAP.md).
+Anyone with the link can read the brief, and it may stay in chat or browser history. The 14-day expiry is checked by the page, so it stops ordinary use but not a determined reader. The response code proves which brief was answered, not who answered. Treat approvals as a record of a conversation. Version fingerprints show accidental or later edits, but only help the client if they kept the copy they were sent; see [ARCHITECTURE.md](ARCHITECTURE.md). Server-stored links with real revocation need a database; see [ROADMAP.md](ROADMAP.md).

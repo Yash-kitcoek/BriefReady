@@ -15,8 +15,9 @@ Before you start: open the live site in a clean browser window. Allow a minute b
 | 2:00 | Paste the message below, press **Compare with scope** | "Two weeks later, this arrives." |
 | 2:15 | Compare the dashboard and payments cards | "The dashboard is brand new. Payments were raised earlier but never agreed. It knows the difference." |
 | 2:35 | **Effect on time and cost**: type 12 hours and your rate | "My numbers, not the AI's. It adds the days and cost and writes the proposal." |
-| 2:45 | **Back to dashboard** | "The dashboard keeps warning me until I decide." |
-| 2:50 | Close | "Understand the scope, agree on it, protect it." |
+| 2:42 | **History**: point at the fingerprint | "Every step is recorded. The client holds the same fingerprint, so neither of us can quietly change what we agreed." |
+| 2:50 | **Back to dashboard** | "The dashboard keeps warning me until I decide." |
+| 2:55 | Close | "Understand the scope, agree on it, protect it." |
 
 New client message:
 
@@ -29,4 +30,6 @@ New client message:
 - **Why not ChatGPT?** It fills gaps with guesses. Here an unsupported point cannot reach the brief, and the agreed scope is kept and compared.
 - **What if the AI is wrong?** False quotes are left out. Quotes near "maybe", "if" or "not" are marked unclear. It can still misread text, which is why everything can be edited.
 - **How accurate is it?** Give the numbers in [AI_EVALUATION.md](AI_EVALUATION.md), and say it is a small set.
+- **Can the freelancer fake the fingerprint?** They can edit their own copy, but then it no longer matches the one the client was sent.
+- **Why do you not guess hours with AI?** A made-up number looks like a promise. The freelancer's own hours are used, and the sums are done by code.
 - **Is the approval legally binding?** No. It records an answer.

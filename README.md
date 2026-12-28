@@ -18,6 +18,7 @@ A general AI chat makes this worse, because it fills gaps with sensible-sounding
 2. **Agree on the scope.** Open questions become one editable message in three tones. Each deliverable gets checks that say when it is done, and assumptions, exclusions and dependencies are suggested for you to confirm. The edited brief can be shared as a link, and the client's approval or change request is recorded with its time.
 3. **Know when to quote.** Tick off points as the client answers them. "Ready to quote?" shows what still blocks a price and the next step to take.
 4. **Protect the scope.** Save the agreed scope as a fixed version. Paste a new client message to see what is new, modified, removed or already covered, with evidence and a draft reply. Add your own hours to see the extra time and cost, and copy a change proposal.
+5. **Keep the record.** History lists every request, share, answer, version and decision with its time, and saves as a PDF report. Each scope version has a SHA-256 fingerprint. Send it to the client with the scope, and both sides can tell later whether the version was altered.
 
 An optional project type (website, online shop, mobile app or UI/UX design) adds questions that matter for that kind of work. It also has an estimate built from your own hours and rate, Markdown export, print, project files and drafts saved in the browser.
 

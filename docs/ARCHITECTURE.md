@@ -43,7 +43,7 @@ The example on the home page is produced by the real basic scan at build time.
 
 | Check | Result if it fails |
 | --- | --- |
-| The quote is an exact, whole-word part of the request | Left out and listed under "Needs human review" |
+| The quote is an exact, whole-word part of the request | The client's own clause is used if it asks for exactly the named point. Otherwise it is left out and listed for human review |
 | The words around it do not say "maybe", "if" or "not" | Changed from confirmed to unclear, with the reason shown |
 | A confirmed deadline contains a date or duration | Changed to unclear |
 | Both quotes of a contradiction are real | Changed to ambiguous |
@@ -79,6 +79,14 @@ Projects saved before these fields existed get suggestions when they are opened 
 ## Readiness
 
 `score.ts` rates the client's message and never moves. `readiness.ts` follows the freelancer's progress: which open decisions are ticked as settled, whether the answers are in the brief, and whether suggestions were checked. Any open critical decision means "Not ready to quote".
+
+## History and fingerprints
+
+`history.ts` builds the timeline from what the project already stores, so there is no second log that could disagree with it. The printed report and the Markdown export use the same text.
+
+`fingerprint.ts` works out a SHA-256 over each scope version and the fingerprint before it. The value is stored when the version is saved and worked out again when History opens. A difference is shown as "Changed after it was saved".
+
+This has a limit. Everything is in the user's own browser, so someone who edits a version could also store a new fingerprint. It only proves something to the other side if they hold a copy, which is why the fingerprint goes into the agreed scope and the change proposal the client receives. "Check a fingerprint" accepts such an old message and names the version.
 
 ## Scope changes
 
