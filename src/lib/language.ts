@@ -37,7 +37,8 @@ export function readDecision(clause: string, start: number, end: number): Exclud
 
   const denial = [...before.matchAll(DENY_BEFORE)].at(-1);
   if (denial) {
-    const between = before.slice(denial.index + denial[0].length);
+    // "No blog please" is still a no.
+    const between = before.slice(denial.index + denial[0].length).replace(/[\s,]*\bplease[\s.!]*$/i, "");
     if (!isRequest(between) && !/^ (rush|hurry|problem|worries|later|only|just)\b/i.test(between)) return "excluded";
   }
   if (DENY_AFTER.test(after)) return "excluded";

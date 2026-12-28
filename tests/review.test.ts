@@ -79,6 +79,15 @@ describe("a real quote with the wrong meaning", () => {
     expect(ai("Our competitor has a blog. We want a one-page site.", { decision: "excluded", title: "Blog", evidenceQuote: "blog" })).toMatchObject({ decision: "ambiguous", caution: expect.any(String) });
     expect(ai("Landing page. No blog.", { decision: "excluded", title: "Blog", evidenceQuote: "No blog" }).decision).toBe("excluded");
   });
+  it("still reads a no when it ends in please", () => {
+    const text = "We want a shop. No blog please.";
+    for (const evidenceQuote of ["No blog please", "No blog please.", "No blog"]) {
+      expect(ai(text, { decision: "excluded", title: "Blog", evidenceQuote })).toMatchObject({ decision: "excluded", caution: null });
+      expect(ai(text, { decision: "required", title: "Blog", evidenceQuote }).status).toBe("unclear");
+    }
+    expect(ai("No problem, please add a blog.", { title: "Blog", evidenceQuote: "please add a blog" }).decision).toBe("required");
+    expect(ai("No rush please, we need a blog.", { title: "Blog", evidenceQuote: "we need a blog" }).decision).toBe("required");
+  });
   it("reads the wording inside a quote that runs across sentences", () => {
     const rival = "Our competitor has a blog. We want a one-page site.";
     expect(ai(rival, { decision: "excluded", title: "Blog", evidenceQuote: rival }).decision).toBe("ambiguous");
