@@ -2,7 +2,7 @@ import { DATE_PATTERN, scanTerms } from "./basic-scan";
 import { clientQuote, findOffsets } from "./evidence";
 import { onlyInAiOrder, splitSentences } from "./language";
 import { TOPICS } from "./topics";
-import type { Baseline, Change, Classification, CompareResponse, Comparison, Finding, ScopeItem } from "./types";
+import type { Baseline, Change, Classification, CompareResponse, Comparison, Finding, Project, ScopeItem } from "./types";
 
 export const CLASSIFICATION_LABELS: Record<Classification, string> = {
   new: "New",
@@ -24,6 +24,16 @@ export function scopeFromFindings(findings: Finding[]): ScopeItem[] {
       topic: f.topic,
       kind: f.decision === "required" ? "included" : f.decision === "excluded" ? "excluded" : "undecided",
     }));
+}
+
+/** The first version: the findings, with the exclusions the freelancer confirmed. */
+export function firstScope({ review, draft }: Pick<Project, "review" | "draft">): ScopeItem[] {
+  const agreed = draft.boundaries.filter((b) => b.kind === "exclusion" && b.confirmed && b.text.trim());
+  const items = scopeFromFindings(review.findings);
+  return [
+    ...items.map((i): ScopeItem => (agreed.some((b) => b.findingId === i.id) ? { ...i, kind: "excluded" } : i)),
+    ...agreed.filter((b) => !items.some((i) => i.id === b.findingId)).map((b): ScopeItem => ({ id: b.id, title: b.text.trim().slice(0, 500), topic: "other", kind: "excluded" })),
+  ];
 }
 
 function describeOriginal(item: ScopeItem | undefined) {

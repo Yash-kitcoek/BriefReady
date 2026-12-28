@@ -22,11 +22,11 @@ const scope = scopeFromFindings(review.findings);
 const { changes } = verifyChanges(basicCompare(EXAMPLE_CHANGE, scope), scope, EXAMPLE_CHANGE, "basic");
 
 const PARTS = [
-  { name: "Overview", image: overview, alt: "Overview with a clarity score of 50 out of 100 and the first decision to settle.", text: "See how clear the project is, and what to settle first.", points: ["A score from 0 to 100 with its full working", "Why each gap matters and what could go wrong", "The question to ask"] },
+  { name: "Overview", image: overview, alt: "Overview with a clarity score of 50 out of 100 and the first decision to settle.", text: "See how clear the project is, and what to settle first.", points: ["A score from 0 to 100 with its full working", "Why each gap matters and what to ask", "Whether you are ready to quote, and what to do next"] },
   { name: "Evidence", image: evidence, alt: "Evidence with the client's message highlighted beside the findings.", text: "The client’s exact words, highlighted beside every finding.", points: ["Tells “we need login” from “we might need login”", "Notices “only if” and “no login”", "Shows when a client contradicts themselves"] },
-  { name: "Brief", image: brief, alt: "The editable draft brief, with open lines marked To be confirmed.", text: "A project brief built only from confirmed points.", points: ["Every line can be edited", "Open points say “To be confirmed”", "A checklist of what was asked for"] },
+  { name: "Brief", image: brief, alt: "The editable draft brief, with open lines marked To be confirmed.", text: "A project brief built only from confirmed points.", points: ["Every line can be edited, and open points say “To be confirmed”", "Assumptions, exclusions and dependencies to confirm", "A checklist that says when each item is done"] },
   { name: "Client", image: client, alt: "Questions for the client beside a message ready to copy.", text: "Open questions, turned into one message.", points: ["Professional, friendly or concise", "Critical questions come first", "A link for the client to approve or question the brief"] },
-  { name: "Scope changes", image: scopeChanges, alt: "Three new requests marked New beside a drafted reply.", text: "Every new message, compared with what you agreed.", points: ["New, modified, removed or already covered", "A polite reply to edit", "Every agreed version stays in the history"] },
+  { name: "Scope changes", image: scopeChanges, alt: "Three new requests marked New beside a drafted reply.", text: "Every new message, compared with what you agreed.", points: ["New, modified, removed or already covered", "Extra hours, days and cost, from your own numbers", "A reply and a change proposal to send"] },
   { name: "Estimate", image: estimate, alt: "The estimate, with hours for confirmed work and a list of work left out.", text: "Your own hours and rate, added up.", points: ["Buffer and expenses included", "Unsettled work is listed, never priced", "Ready to copy"] },
 ];
 
@@ -87,7 +87,7 @@ const STEPS = [
   },
   {
     name: "Agree on the scope",
-    text: "Send the open questions as one message. Then share the edited brief and record whether the client approves it or asks for changes.",
+    text: "Send the open questions as one message. Then share the edited brief, with what you assume and when each item is done, and record whether the client approves it or asks for changes.",
     visual: (
       <div className={SHEET}>
         <p className="text-sm text-soft">The message BriefReady drafts for you to edit</p>

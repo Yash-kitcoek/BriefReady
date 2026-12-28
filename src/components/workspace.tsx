@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { errorMessage } from "@/lib/errors";
 import { fullText } from "@/lib/export";
-import { createProject, exampleProject, EXAMPLES, withNewReview } from "@/lib/project";
+import { createProject, exampleProject, EXAMPLES, isEdited, withNewReview } from "@/lib/project";
 import { clearActive, deleteProject, listProjects, loadActive, loadInput, parseProjectFile, saveInput, saveProject } from "@/lib/storage";
+import { TEMPLATE_KEYS, TEMPLATES, type Template } from "@/lib/templates";
 import { AnalyzeResponseSchema, MAX_LENGTH, type AnalyzeResponse, type Project } from "@/lib/types";
 import { ProjectView } from "./project-view";
 import { SiteHeader } from "./site-header";
@@ -15,6 +16,7 @@ const OFFLINE = "We couldn't reach BriefReady. Your text is still here, so pleas
 
 export function Workspace() {
   const [text, setText] = useState("");
+  const [template, setTemplate] = useState<Template>();
   const [project, setProject] = useState<Project | null>(null);
   const [saved, setSaved] = useState<Project[]>([]);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -58,7 +60,7 @@ export function Workspace() {
     scrollTo(0, 0);
   }
 
-  async function analyse(requestText: string, onDone: (r: AnalyzeResponse) => void) {
+  async function analyse(requestText: string, template: Template | undefined, onDone: (r: AnalyzeResponse) => void) {
     if (loading) return;
     setLoading(true);
     setError(null);
@@ -66,7 +68,7 @@ export function Workspace() {
       const response = await fetch("/api/analyze", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ requestText }),
+        body: JSON.stringify({ requestText, template }),
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) return setError(errorMessage(response.status, data, OFFLINE));
@@ -78,7 +80,7 @@ export function Workspace() {
     }
   }
 
-  const start = () => analyse(text, (r) => { type(""); open(createProject(r)); });
+  const start = () => analyse(text, template, (r) => { type(""); setTemplate(undefined); open(createProject(r, false, template)); });
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -87,10 +89,8 @@ export function Workspace() {
 
   function regenerate() {
     if (!project) return;
-    const { draft, review } = project;
-    const edited = draft.message !== null || JSON.stringify([draft.brief, draft.checklist, draft.questions]) !== JSON.stringify([review.brief, review.checklist, review.questions]);
-    if (edited && !confirm("Regenerating replaces the brief, checklist, questions and message, including your edits. Saved scope versions stay. Continue?")) return;
-    analyse(project.originalRequest, (r) => {
+    if (isEdited(project) && !confirm("Regenerating replaces the brief, assumptions, checklist, questions and message, including your edits and settled points. Saved scope versions stay. Continue?")) return;
+    analyse(project.originalRequest, project.template, (r) => {
       setProject((p) => p && { ...withNewReview(p, r.review), updatedAt: new Date().toISOString() });
       toast("New analysis ready.");
     });
@@ -150,7 +150,15 @@ export function Workspace() {
                       aria-describedby="request-help request-count"
                       onChange={(e) => type(e.target.value)}
                     />
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                    <label className="mt-3 block">
+                      <span className="font-medium">Project type (optional)</span>
+                      <select className="btn mt-1 block min-h-11 w-full sm:w-72" disabled={busy} aria-describedby="template-help" value={template ?? ""} onChange={(e) => setTemplate((e.target.value || undefined) as Template | undefined)}>
+                        <option value="">Not sure, or something else</option>
+                        {TEMPLATE_KEYS.map((k) => <option key={k} value={k}>{TEMPLATES[k].label}</option>)}
+                      </select>
+                    </label>
+                    <p id="template-help" className="mt-1 text-sm text-soft">Adds questions that matter for this kind of project. It never confirms anything for the client.</p>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                       <p id="request-count" className={`text-sm ${length > MAX_LENGTH ? "font-medium text-risk" : "text-soft"}`}>
                         {length.toLocaleString("en")} / {MAX_LENGTH.toLocaleString("en")} characters
                         {length > MAX_LENGTH && ". Please shorten the request."}

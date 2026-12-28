@@ -1,4 +1,4 @@
-import { withProperName } from "./project";
+import { withProperName, withSuggestions } from "./project";
 import { ProjectSchema, type Project } from "./types";
 
 // Each project has its own key, so two open tabs cannot erase each other's projects.
@@ -8,7 +8,9 @@ const INPUT = "briefready:input";
 
 function parse(raw: string | null): Project | null {
   try {
-    return withProperName(ProjectSchema.parse(JSON.parse(raw ?? "")));
+    const json = JSON.parse(raw ?? "");
+    const project = withProperName(ProjectSchema.parse(json));
+    return json.draft.boundaries ? project : withSuggestions(project);
   } catch {
     return null;
   }

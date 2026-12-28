@@ -4,6 +4,8 @@ import { findOffsets, segment } from "@/lib/evidence";
 import { isRateLimited } from "@/lib/rate-limit";
 import { buildReview, openDecisions } from "@/lib/review";
 import { SCORE_WEIGHTS, scoreScope } from "@/lib/score";
+import { suggestBoundaries, suggestCriteria } from "@/lib/suggest";
+import { TEMPLATE_KEYS, TEMPLATES, withTemplateGaps } from "@/lib/templates";
 import type { ProposedFinding } from "@/lib/types";
 import { proposed } from "./helpers";
 
@@ -120,7 +122,7 @@ describe("grouping", () => {
   it("lists exclusions apart from the confirmed work", () => {
     const text = "We need a landing page. No blog.";
     const r = buildReview(basicScan(text), text, "basic");
-    expect(r.brief.find((s) => s.key === "excluded")!.fields[0].value).toContain("Blog");
+    expect(suggestBoundaries(r.findings).find((b) => b.kind === "exclusion")!.text).toContain("Blog");
     expect(r.checklist.map((c) => c.text)).toEqual(["Landing page"]);
   });
 });
@@ -215,4 +217,50 @@ it("limits one address without blocking another", () => {
   expect(isRateLimited("a", 1)).toBe(true);
   expect(isRateLimited("b", 1)).toBe(false);
   expect(isRateLimited("a", 11 * 60_000)).toBe(false);
+});
+
+describe("suggestions", () => {
+  const scan = (text: string) => buildReview(basicScan(text), text, "basic");
+  it("adds the phone check only when the client asked for phones", () => {
+    const phone = /phone/;
+    expect(scan("We need a website that works on mobile.").checklist.find((c) => c.text === "Website")!.criteria.join()).toMatch(phone);
+    expect(scan("We need a website.").checklist[0].criteria.join()).not.toMatch(phone);
+    expect(scan("We need a website. It does not need to be mobile-friendly.").checklist[0].criteria.join()).not.toMatch(phone);
+  });
+  it("gives every deliverable at least one check", () => {
+    for (const title of ["Contact form", "Admin dashboard", "Logo", "Something unusual"]) expect(suggestCriteria(title, []).length).toBeGreaterThan(0);
+  });
+  it("confirms only what the client said", () => {
+    const { findings } = scan("We need an online shop. No blog please. Maybe we add a loyalty newsletter later. Priya will send photos by 10 January.");
+    const items = suggestBoundaries(findings);
+    expect(items.filter((b) => b.confirmed).map((b) => [b.kind, b.note])).toEqual([["exclusion", "The client said this."], ["dependency", "The client said this."]]);
+    expect(items.find((b) => b.text.startsWith("Newsletter"))).toMatchObject({ kind: "exclusion", confirmed: false });
+    expect(items.some((b) => /supplies the final text/.test(b.text))).toBe(false);
+    expect(new Set(items.map((b) => b.id)).size).toBe(items.length);
+  });
+});
+
+describe("project types", () => {
+  const withType = (text: string, template: (typeof TEMPLATE_KEYS)[number] | undefined) => buildReview({ findings: withTemplateGaps(basicScan(text).findings, template, text) }, text, "basic");
+  it("only ever adds unanswered questions", () => {
+    const text = "We need something for our business.";
+    const plain = withType(text, undefined);
+    for (const key of TEMPLATE_KEYS) {
+      const r = withType(text, key);
+      const added = r.findings.filter((f) => f.detail.startsWith("Suggested by the"));
+      expect(added.length).toBeGreaterThan(1);
+      expect(added.every((f) => f.status === "missing" && f.evidenceQuote === null && f.question)).toBe(true);
+      expect(r.findings.filter((f) => f.status !== "missing")).toEqual(plain.findings.filter((f) => f.status !== "missing"));
+      expect(r.checklist).toEqual(plain.checklist);
+    }
+  });
+  it("skips what the request already mentions", () => {
+    const titles = withType("We need an online shop with card payments and courier shipping.", "ecommerce").findings.map((f) => f.title);
+    expect(titles).toContain("Stock tracking");
+    expect(titles).not.toContain("Shipping");
+    expect(titles).not.toContain("Payment methods");
+  });
+  it("words every check as a question", () => {
+    for (const t of Object.values(TEMPLATES)) for (const c of t.checks) expect(c.question).toMatch(/\?$/);
+  });
 });

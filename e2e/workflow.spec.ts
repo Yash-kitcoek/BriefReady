@@ -131,6 +131,86 @@ test("client reviews the shared brief and the answer is recorded", async ({ page
   await expect(page.getByText("Add opening hours")).toBeVisible();
 });
 
+test("scoping tools: settle points, confirm assumptions, price a change", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/app");
+  await page.getByRole("button", { name: "Open the example project" }).click();
+
+  // Readiness follows the points the user settles; the clarity score does not move
+  const readiness = page.getByTestId("readiness");
+  const score = await page.getByTestId("score").textContent();
+  await expect(readiness).toHaveText("Not ready to quote");
+  for (const box of await page.getByRole("checkbox", { name: /^Settled:/ }).all()) await box.check();
+  await expect(readiness).toHaveText("Nearly ready to quote");
+  await expect(page.getByTestId("score")).toHaveText(score!);
+  await noSidewaysScroll(page);
+  await page.getByRole("button", { name: "Open the brief" }).click();
+
+  // Assumptions, exclusions and dependencies
+  const boundaries = page.getByRole("region", { name: "Assumptions, exclusions and dependencies" });
+  await expect(boundaries.locator("[data-confirmed=true]")).toHaveCount(0);
+  await boundaries.getByRole("button", { name: /^Confirm: Online payments/ }).click();
+  await boundaries.getByRole("button", { name: /^Remove: The delivery date/ }).click();
+  await boundaries.getByRole("button", { name: "Add to dependencies" }).click();
+  await boundaries.getByRole("group", { name: "Dependencies" }).getByRole("textbox").last().fill("Product photos by 1 March");
+  await expect(boundaries.locator("[data-confirmed=true]")).toHaveCount(2);
+
+  // When each item is done
+  const website = page.getByRole("group", { name: "Done when: Website" });
+  await expect(website.getByRole("textbox").last()).toHaveValue(/on a phone/);
+  await website.getByRole("button", { name: "Remove check 1 for Website" }).click();
+  await website.getByRole("button", { name: "Add a check for Website" }).click();
+  await website.getByRole("textbox").last().fill("Loads in the shop on a slow connection");
+  await noSidewaysScroll(page);
+  await page.reload();
+  await tab(page, "Brief");
+  await expect(website.getByRole("textbox").last()).toHaveValue("Loads in the shop on a slow connection");
+
+  // The client sees both, with open lines marked
+  await tab(page, "Client");
+  await page.getByRole("button", { name: "Create review link" }).click();
+  const client = await context.newPage();
+  await client.goto(await page.getByLabel("Review link").inputValue());
+  const shared = client.getByRole("region", { name: "Proposed brief" });
+  await expect(shared).toContainText("Loads in the shop on a slow connection");
+  await expect(shared).toContainText("Product photos by 1 March");
+  await expect(shared).toContainText("(not confirmed yet)");
+  await noSidewaysScroll(client);
+
+  // A confirmed exclusion is part of version 1
+  await tab(page, "Scope changes");
+  await expect(page.getByLabel(/^Status of scope item/).filter({ has: page.locator("option:checked", { hasText: "Not included" }) })).toHaveCount(1);
+  await page.getByRole("button", { name: "Save as version 1" }).click();
+  await page.getByRole("button", { name: "Use the example message" }).click();
+  await page.getByRole("button", { name: "Compare with scope" }).click();
+
+  // Extra time and cost come only from the user's numbers
+  const impact = page.getByRole("region", { name: "Effect on time and cost" });
+  const copy = impact.getByRole("button", { name: "Copy change proposal" });
+  await expect(impact).toBeVisible({ timeout: 100_000 });
+  await expect(copy).toBeDisabled();
+  await impact.getByLabel(/^Extra hours for/).first().fill("12");
+  await impact.getByLabel("Your hourly rate, USD").fill("40");
+  await expect(page.getByTestId("extra-cost")).toHaveText("USD 480.00");
+  await expect(page.getByTestId("extra-days")).toHaveText("About 2 working days");
+  await expect(impact).toContainText("Pending");
+  await copy.click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Extra cost: USD 480.00");
+  await expect(page.getByRole("heading", { name: "Agreed scope, version 1" })).toBeVisible();
+  await noSidewaysScroll(page);
+});
+
+test("a project type adds questions but confirms nothing", async ({ page }) => {
+  await page.goto("/app");
+  await page.getByLabel("Client request").fill("We need an app for our library members.");
+  await page.getByLabel("Project type (optional)").selectOption({ label: "Mobile app" });
+  await page.getByRole("button", { name: "Analyse request" }).click();
+  await expect(page.getByRole("region", { name: "Settle these before you quote" })).toContainText("Android, iPhone or both", { timeout: 100_000 });
+  await tab(page, "Evidence");
+  await page.getByLabel("Status").selectOption("confirmed");
+  await expect(page.getByRole("region", { name: "Findings" })).not.toContainText("Android");
+});
+
 test("a provider failure keeps the text and can be retried", async ({ page }) => {
   await page.route("**/api/analyze", (r) => r.fulfill({ status: 503, json: { error: "We couldn't analyse this right now." } }), { times: 1 });
   await page.goto("/app");

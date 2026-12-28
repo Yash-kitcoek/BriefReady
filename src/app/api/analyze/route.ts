@@ -2,6 +2,7 @@ import { readInput, withFallback } from "@/lib/api";
 import { basicScan, withCoreGaps } from "@/lib/basic-scan";
 import { extractFindings } from "@/lib/provider";
 import { buildReview } from "@/lib/review";
+import { withTemplateGaps } from "@/lib/templates";
 import { RequestSchema, type AnalyzeResponse, type Extraction, type Review } from "@/lib/types";
 
 export const maxDuration = 240;
@@ -10,9 +11,9 @@ export async function POST(req: Request) {
   const input = await readInput(req, RequestSchema, "requestText", "Please enter a valid project request.");
   if (input instanceof Response) return input;
 
-  const { requestText } = input;
+  const { requestText, template } = input;
   const reply = (extraction: Extraction, mode: Review["mode"]) =>
-    Response.json({ originalRequest: requestText, review: buildReview(extraction, requestText, mode) } satisfies AnalyzeResponse);
+    Response.json({ originalRequest: requestText, review: buildReview({ findings: withTemplateGaps(extraction.findings, template, requestText) }, requestText, mode) } satisfies AnalyzeResponse);
 
   return withFallback(
     "analyze",

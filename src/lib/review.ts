@@ -1,5 +1,6 @@
 import { clientQuote, findOffsets } from "./evidence";
 import { onlyInAiOrder, readDecision, splitClauses, splitSentences } from "./language";
+import { suggestCriteria } from "./suggest";
 import { TOPICS } from "./topics";
 import {
   CATEGORY_LABELS, TBC,
@@ -120,7 +121,6 @@ export function openDecisions(findings: Finding[]): Finding[][] {
 
 function buildBrief(findings: Finding[]): BriefSection[] {
   const required = findings.filter((f) => f.decision === "required");
-  const excluded = findings.filter((f) => f.decision === "excluded");
   const scope = required.filter((f) => ["goal", "deliverable", "feature"].includes(f.category));
   const summary: BriefSection = {
     key: "summary",
@@ -153,7 +153,6 @@ function buildBrief(findings: Finding[]): BriefSection[] {
     };
   }).filter((s) => s.key !== "other" || s.fields[0].state === "confirmed");
 
-  if (excluded.length) sections.push({ key: "excluded", label: "Not included", fields: excluded.map(line) });
   return [summary, ...sections];
 }
 
@@ -171,7 +170,7 @@ export function buildReview(extraction: Extraction, requestText: string, mode: R
 
   const checklist = findings
     .filter((f) => f.decision === "required" && (f.category === "deliverable" || f.category === "feature"))
-    .map((f, i) => ({ id: `c${i + 1}`, text: f.title, sourceFindingIds: [f.id], checked: false }));
+    .map((f, i) => ({ id: `c${i + 1}`, text: f.title, sourceFindingIds: [f.id], checked: false, criteria: suggestCriteria(f.title, findings) }));
 
   return { mode, findings, needsReview, brief: buildBrief(findings), checklist, questions };
 }

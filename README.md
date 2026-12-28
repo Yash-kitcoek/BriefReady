@@ -15,10 +15,11 @@ A general AI chat makes this worse, because it fills gaps with sensible-sounding
 ## What it does
 
 1. **Understand the scope.** Findings are confirmed, unclear or missing, each linked to the client's exact words. A clarity score from 0 to 100 shows its full working. The biggest gaps come first, with why they matter, what could go wrong and what to ask.
-2. **Agree on the scope.** Open questions become one editable message in three tones. The edited brief can be shared as a link, and the client's approval or change request is recorded with its time.
-3. **Protect the scope.** Save the agreed scope as a fixed version. Paste a new client message to see what is new, modified, removed or already covered, with evidence and a draft reply.
+2. **Agree on the scope.** Open questions become one editable message in three tones. Each deliverable gets checks that say when it is done, and assumptions, exclusions and dependencies are suggested for you to confirm. The edited brief can be shared as a link, and the client's approval or change request is recorded with its time.
+3. **Know when to quote.** Tick off points as the client answers them. "Ready to quote?" shows what still blocks a price and the next step to take.
+4. **Protect the scope.** Save the agreed scope as a fixed version. Paste a new client message to see what is new, modified, removed or already covered, with evidence and a draft reply. Add your own hours to see the extra time and cost, and copy a change proposal.
 
-It also has an estimate built from your own hours and rate, Markdown export, print, project files and drafts saved in the browser.
+An optional project type (website, online shop, mobile app or UI/UX design) adds questions that matter for that kind of work. It also has an estimate built from your own hours and rate, Markdown export, print, project files and drafts saved in the browser.
 
 | Evidence | Scope changes |
 | --- | --- |
@@ -74,6 +75,7 @@ Next.js 16, React 19 and TypeScript for one codebase with a server side; Zod so 
 ## AI use
 
 - **In the product:** an AI model (gpt-oss-120b on Groq, or Claude) proposes findings and scope changes. Code checks every quote, corrects statuses the wording does not support, and builds the brief, score, questions and messages. Without a usable AI account, keyword rules run instead and the page says so.
+- **Not AI:** the checks for each deliverable, the suggested assumptions, exclusions and dependencies, and the project-type questions come from written rules in `suggest.ts` and `templates.ts`. They are labelled as suggestions and never count as the client's words.
 - **To build it:** the code, tests, documents and benchmark labels were written with Claude Code.
 
 ## Privacy

@@ -54,11 +54,26 @@ Each topic in `topics.ts` is either single-answer (deadline, budget, design) or 
 
 Exclusions cost nothing. If nothing is confirmed, the score cannot go above 39; otherwise a message with no requirements could score well. The bands start at 85, 65 and 40.
 
+## Suggestions
+
+`suggest.ts` proposes checks for each deliverable, and assumptions, exclusions and dependencies. `templates.ts` adds questions for a chosen project type. Both are written rules, not AI: they cost no AI call, which matters on a free plan, and give the same result every time.
+
+- A line quoting the client starts as confirmed. Everything else starts as not confirmed, and says so in the app, the export and the client's page.
+- A phone check is suggested only if the client asked for phones.
+- A template question is skipped if the request already mentions the subject. It is always `unanswered`, so it can never confirm anything.
+- Confirmed exclusions go into the first scope version, so a later request for them is recognised.
+
+Projects saved before these fields existed get suggestions when they are opened (`withSuggestions`), and keep the user's edits.
+
+## Readiness
+
+`score.ts` rates the client's message and never moves. `readiness.ts` follows the freelancer's progress: which open decisions are ticked as settled, whether the answers are in the brief, and whether suggestions were checked. Any open critical decision means "Not ready to quote".
+
 ## Scope changes
 
 A version is a list of included, excluded and undecided items. Undecided items matter: "we may need payments later" is remembered, so a later request for payments is shown as raised earlier but never agreed.
 
-`compare.ts` checks the quote and the scope link of every proposed change, and corrects labels the scope disproves. An item that was never agreed cannot be "already in scope", and an agreed item cannot be "new". Doubtful cases are labelled for the freelancer to decide. Accepted changes create a new version; `nextBaseline` never alters the earlier one.
+`compare.ts` checks the quote and the scope link of every proposed change, and corrects labels the scope disproves. An item that was never agreed cannot be "already in scope", and an agreed item cannot be "new". Doubtful cases are labelled for the freelancer to decide. `changeImpact` in `estimate.ts` adds up the freelancer's own hours, rate and buffer for new and modified items; nothing is guessed. Accepted changes create a new version; `nextBaseline` never alters the earlier one.
 
 ## Saving
 

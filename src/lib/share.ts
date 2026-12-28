@@ -1,3 +1,4 @@
+import { criteriaLines, proposedBoundaries } from "./export";
 import { ClientResponse, SharedBriefSchema, type ClientResponse as Reply, type Project, type SharedBrief } from "./types";
 
 const SHARE_DAYS = 14;
@@ -22,7 +23,11 @@ export async function createShare(project: Project, origin: string, now = new Da
   const shared: SharedBrief = {
     id: crypto.randomUUID(),
     name: project.name,
-    brief: project.draft.brief.map((s) => ({ label: s.label, lines: s.fields.map((f) => f.value.trim()).filter(Boolean) })),
+    brief: [
+      ...project.draft.brief.map((s) => ({ label: s.label, lines: s.fields.map((f) => f.value.trim()).filter(Boolean) })),
+      { label: "When each item is done", lines: criteriaLines(project.draft.checklist) },
+      ...proposedBoundaries(project.draft.boundaries),
+    ].filter((s) => s.lines.length),
     createdAt: now.toISOString(),
     expiresAt: new Date(now.getTime() + SHARE_DAYS * 86_400_000).toISOString(),
   };

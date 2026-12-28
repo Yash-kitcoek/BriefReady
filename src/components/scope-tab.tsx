@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CLASSIFICATION_LABELS, nextBaseline, scopeFromFindings } from "@/lib/compare";
+import { CLASSIFICATION_LABELS, firstScope, nextBaseline } from "@/lib/compare";
 import { errorMessage } from "@/lib/errors";
 import { segment } from "@/lib/evidence";
 import { MARK } from "@/lib/highlight";
@@ -10,6 +10,7 @@ import { EXAMPLE_CHANGE } from "@/lib/project";
 import { CompareResponseSchema, MAX_LENGTH, type Baseline, type Change, type ChangeReview, type Classification, type Project, type ScopeItem } from "@/lib/types";
 import type { Update } from "./client-tab";
 import { CopyButton } from "./copy-button";
+import { Impact } from "./impact";
 import { CardHeader, ErrorNotice, toast, Working } from "./ui";
 
 const KIND_LABELS: Record<ScopeItem["kind"], string> = { included: "Included", excluded: "Not included", undecided: "Undecided" };
@@ -27,7 +28,7 @@ export function ScopeTab({ project, update }: { project: Project; update: Update
 }
 
 function FirstVersion({ project, update }: { project: Project; update: Update }) {
-  const [items, setItems] = useState(() => scopeFromFindings(project.review.findings));
+  const [items, setItems] = useState(() => firstScope(project));
   const change = (id: string, part: Partial<ScopeItem>) => setItems(items.map((i) => (i.id === id ? { ...i, ...part } : i)));
   const filled = items.filter((i) => i.title.trim());
 
@@ -95,7 +96,7 @@ function CompareChanges({ project, current, update }: { project: Project; curren
       const data = await response.json().catch(() => null);
       if (!response.ok) return setError(errorMessage(response.status, data, "We couldn't compare this right now. Your text is still here."));
       const result = CompareResponseSchema.parse(data);
-      const review: ChangeReview = { ...result, id: crypto.randomUUID(), createdAt: new Date().toISOString(), baselineVersion: current.version, message: message.trim(), reply: null, resultVersion: null };
+      const review: ChangeReview = { ...result, id: crypto.randomUUID(), createdAt: new Date().toISOString(), baselineVersion: current.version, message: message.trim(), reply: null, resultVersion: null, hours: {} };
       update((p) => ({ ...p, changeReviews: [...p.changeReviews, review] }));
       setMessage("");
     } catch {
@@ -125,13 +126,13 @@ function CompareChanges({ project, current, update }: { project: Project; curren
           {error && <ErrorNotice message={error} onRetry={compare} />}
         </section>
       </div>
-      {latest && <Changes key={latest.id} review={latest} current={current} update={update} />}
+      {latest && <Changes key={latest.id} project={project} review={latest} current={current} update={update} />}
       <History project={project} />
     </>
   );
 }
 
-function Changes({ review, current, update }: { review: ChangeReview; current: Baseline; update: Update }) {
+function Changes({ project, review, current, update }: { project: Project; review: ChangeReview; current: Baseline; update: Update }) {
   const [approved, setApproved] = useState(false);
   const edit = (change: (r: ChangeReview) => ChangeReview) =>
     update((p) => ({ ...p, changeReviews: p.changeReviews.map((r) => (r.id === review.id ? change(r) : r)) }));
@@ -152,58 +153,61 @@ function Changes({ review, current, update }: { review: ChangeReview; current: B
   }
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[1.3fr_1fr]">
-      <section aria-labelledby="changes-heading" className="card">
-        <CardHeader id="changes-heading" title="Detected changes" note={`Compared with version ${review.baselineVersion}. Correct any label you disagree with.`} />
-        <p className="mt-4 border-l-4 border-line pl-4 font-serif text-lg leading-relaxed whitespace-pre-wrap wrap-break-word">
-          {segment(review.message, ranges, TONES).map((s, i) => (s.tone ? <mark key={i} className={`${MARK[s.tone]} text-ink`}>{s.text}</mark> : s.text))}
-        </p>
-        {review.mode === "basic" && <p className="notice mt-4"><strong>Basic comparison, not AI.</strong> It matches known feature words, so it can miss requests. Read the message yourself too.</p>}
-        {review.needsReview.length > 0 && <p className="notice mt-4"><strong>Left out.</strong> The quote is not in the message, or comes from a sentence that gives orders to an AI: {review.needsReview.join("; ")}.</p>}
-        {!review.changes.length && <p className="mt-4">No requirements were found in this message.</p>}
-        <ul className="mt-4 space-y-4">
-          {review.changes.map((c) => (
-            <li key={c.id} data-classification={c.classification} className={`rounded-md border border-l-4 border-line p-4 ${CHANGE_STYLE[c.classification]}`}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-semibold">{c.requirement}</h3>
-                <select className="btn" aria-label={`Label for ${c.requirement}`} disabled={saved} value={c.classification} onChange={(e) => editChange(c.id, { classification: e.target.value as Classification, accepted: false })}>
-                  {CLASSIFICATIONS.filter((k) => c.scopeItemId || k === "new" || k === "uncertain" || k === c.classification).map((k) => <option key={k} value={k}>{CLASSIFICATION_LABELS[k]}</option>)}
-                </select>
-              </div>
-              <dl className="mt-2 grid gap-x-4 gap-y-1.5 text-[0.95rem] sm:grid-cols-[8rem_1fr]">
-                <dt className="text-soft">Original scope</dt><dd>{c.originalState}</dd>
-                <dt className="text-soft">Client’s words</dt><dd className="font-serif wrap-break-word">“{c.evidenceQuote}”</dd>
-                <dt className="text-soft">Difference</dt><dd>{c.why}</dd>
-                <dt className="text-soft">Possible impact</dt><dd>{c.potentialImpact}</dd>
-                <dt className="text-soft">Next step</dt><dd className="font-medium">{c.action}</dd>
-              </dl>
-              {(c.classification === "new" || c.classification === "modified" || c.classification === "removed") && (
-                <label className="mt-3 flex min-h-8 cursor-pointer items-center gap-2 text-sm">
-                  <input type="checkbox" className="size-4 accent-pen" disabled={saved} checked={c.accepted} onChange={(e) => editChange(c.id, { accepted: e.target.checked })} />
-                  The client and I agreed this change
-                </label>
-              )}
-            </li>
-          ))}
-        </ul>
-        {review.changes.length > 0 && (saved
-          ? <p className="mt-4 text-sm">Agreed changes were saved as version {review.resultVersion}.</p>
-          : <button type="button" className="btn mt-4" disabled={!accepted.length} onClick={saveVersion}>Save as version {current.version + 1}</button>)}
-      </section>
+    <>
+      <div className="grid items-start gap-5 lg:grid-cols-[1.3fr_1fr]">
+        <section aria-labelledby="changes-heading" className="card">
+          <CardHeader id="changes-heading" title="Detected changes" note={`Compared with version ${review.baselineVersion}. Correct any label you disagree with.`} />
+          <p className="mt-4 border-l-4 border-line pl-4 font-serif text-lg leading-relaxed whitespace-pre-wrap wrap-break-word">
+            {segment(review.message, ranges, TONES).map((s, i) => (s.tone ? <mark key={i} className={`${MARK[s.tone]} text-ink`}>{s.text}</mark> : s.text))}
+          </p>
+          {review.mode === "basic" && <p className="notice mt-4"><strong>Basic comparison, not AI.</strong> It matches known feature words, so it can miss requests. Read the message yourself too.</p>}
+          {review.needsReview.length > 0 && <p className="notice mt-4"><strong>Left out.</strong> The quote is not in the message, or comes from a sentence that gives orders to an AI: {review.needsReview.join("; ")}.</p>}
+          {!review.changes.length && <p className="mt-4">No requirements were found in this message.</p>}
+          <ul className="mt-4 space-y-4">
+            {review.changes.map((c) => (
+              <li key={c.id} data-classification={c.classification} className={`rounded-md border border-l-4 border-line p-4 ${CHANGE_STYLE[c.classification]}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-semibold">{c.requirement}</h3>
+                  <select className="btn" aria-label={`Label for ${c.requirement}`} disabled={saved} value={c.classification} onChange={(e) => editChange(c.id, { classification: e.target.value as Classification, accepted: false })}>
+                    {CLASSIFICATIONS.filter((k) => c.scopeItemId || k === "new" || k === "uncertain" || k === c.classification).map((k) => <option key={k} value={k}>{CLASSIFICATION_LABELS[k]}</option>)}
+                  </select>
+                </div>
+                <dl className="mt-2 grid gap-x-4 gap-y-1.5 text-[0.95rem] sm:grid-cols-[8rem_1fr]">
+                  <dt className="text-soft">Original scope</dt><dd>{c.originalState}</dd>
+                  <dt className="text-soft">Client’s words</dt><dd className="font-serif wrap-break-word">“{c.evidenceQuote}”</dd>
+                  <dt className="text-soft">Difference</dt><dd>{c.why}</dd>
+                  <dt className="text-soft">Possible impact</dt><dd>{c.potentialImpact}</dd>
+                  <dt className="text-soft">Next step</dt><dd className="font-medium">{c.action}</dd>
+                </dl>
+                {(c.classification === "new" || c.classification === "modified" || c.classification === "removed") && (
+                  <label className="mt-3 flex min-h-8 cursor-pointer items-center gap-2 text-sm">
+                    <input type="checkbox" className="size-4 accent-pen" disabled={saved} checked={c.accepted} onChange={(e) => editChange(c.id, { accepted: e.target.checked })} />
+                    The client and I agreed this change
+                  </label>
+                )}
+              </li>
+            ))}
+          </ul>
+          {review.changes.length > 0 && (saved
+            ? <p className="mt-4 text-sm">Agreed changes were saved as version {review.resultVersion}.</p>
+            : <button type="button" className="btn mt-4" disabled={!accepted.length} onClick={saveVersion}>Save as version {current.version + 1}</button>)}
+        </section>
 
-      <section aria-labelledby="reply-heading" className="card lg:sticky lg:top-24">
-        <CardHeader id="reply-heading" title="Reply to the client" note="Follows the labels until you edit it." />
-        <textarea className="field mt-3 min-h-60" rows={12} aria-label="Reply to the client" value={reply} onChange={(e) => { setApproved(false); edit((r) => ({ ...r, reply: e.target.value })); }} />
-        <label className="mt-3 flex min-h-8 cursor-pointer items-center gap-2">
-          <input type="checkbox" className="size-4 accent-pen" checked={approved} onChange={(e) => setApproved(e.target.checked)} />
-          I have read this reply and want to use it
-        </label>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <CopyButton label="Copy reply" text={reply} disabled={!approved} />
-          <button type="button" className="btn" disabled={review.reply === null} onClick={() => { setApproved(false); edit((r) => ({ ...r, reply: null })); }}>Restore original</button>
-        </div>
-      </section>
-    </div>
+        <section aria-labelledby="reply-heading" className="card lg:sticky lg:top-24">
+          <CardHeader id="reply-heading" title="Reply to the client" note="Follows the labels until you edit it." />
+          <textarea className="field mt-3 min-h-60" rows={12} aria-label="Reply to the client" value={reply} onChange={(e) => { setApproved(false); edit((r) => ({ ...r, reply: e.target.value })); }} />
+          <label className="mt-3 flex min-h-8 cursor-pointer items-center gap-2">
+            <input type="checkbox" className="size-4 accent-pen" checked={approved} onChange={(e) => setApproved(e.target.checked)} />
+            I have read this reply and want to use it
+          </label>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <CopyButton label="Copy reply" text={reply} disabled={!approved} />
+            <button type="button" className="btn" disabled={review.reply === null} onClick={() => { setApproved(false); edit((r) => ({ ...r, reply: null })); }}>Restore original</button>
+          </div>
+        </section>
+      </div>
+      <Impact project={project} review={review} update={update} onHours={(hours) => edit((r) => ({ ...r, hours }))} />
+    </>
   );
 }
 

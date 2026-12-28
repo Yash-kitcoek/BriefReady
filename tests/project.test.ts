@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
-import { basicCompare, nextBaseline, scopeFromFindings, verifyChanges } from "@/lib/compare";
-import { calculateEstimate, EMPTY_ESTIMATE, excludedFromEstimate } from "@/lib/estimate";
-import { fullText } from "@/lib/export";
+import { basicCompare, firstScope, nextBaseline, scopeFromFindings, verifyChanges } from "@/lib/compare";
+import { calculateEstimate, changeImpact, EMPTY_ESTIMATE, excludedFromEstimate } from "@/lib/estimate";
+import { fullText, proposalText } from "@/lib/export";
 import { changeMessage, clarificationMessage, confirmedTitles } from "@/lib/messages";
 import { basicScan } from "@/lib/basic-scan";
 import { buildReview } from "@/lib/review";
-import { createProject, EXAMPLE_CHANGE, EXAMPLES, exampleProject, withNewReview } from "@/lib/project";
+import { createProject, EXAMPLE_CHANGE, EXAMPLES, exampleProject, isEdited, withNewReview } from "@/lib/project";
+import { readiness } from "@/lib/readiness";
 import { createResponseCode, createShare, openShare, readResponseCode } from "@/lib/share";
 import { deleteProject, listProjects, loadActive, parseProjectFile, saveProject } from "@/lib/storage";
-import type { Baseline, Comparison, ScopeItem } from "@/lib/types";
+import type { Baseline, ChangeReview, Comparison, Project, ScopeItem } from "@/lib/types";
 
 const SCOPE: ScopeItem[] = [
   { id: "home", title: "Home page", topic: "deliverables", kind: "included" },
@@ -163,4 +164,110 @@ it("names projects after the work, and repairs old cut-off names", () => {
   const p = make(EXAMPLES[1].text);
   expect(parseProjectFile(JSON.stringify({ ...p, name: EXAMPLES[1].text.slice(0, 60) }))!.name).toBe("Website for small consulting business");
   expect(parseProjectFile(JSON.stringify({ ...p, name: "My own name" }))!.name).toBe("My own name");
+});
+
+const bakery = () => createProject({ originalRequest: EXAMPLES[2].text, review: buildReview(basicScan(EXAMPLES[2].text), EXAMPLES[2].text, "basic") });
+
+describe("projects saved by an earlier version", () => {
+  /** The shape before criteria, boundaries, settled points and extra hours existed. */
+  function oldFile() {
+    const p = JSON.parse(JSON.stringify(bakery()));
+    for (const list of [p.review.checklist, p.draft.checklist]) for (const i of list) delete i.criteria;
+    delete p.draft.boundaries; delete p.draft.settled; delete p.estimate.hoursPerDay;
+    p.draft.brief.push({ key: "excluded", label: "Not included", fields: [{ value: "Blog, edited by me", state: "confirmed", sourceFindingIds: ["f9"], edited: true }] });
+    p.changeReviews = [{ mode: "basic", changes: [], needsReview: [], id: "r", createdAt: "", baselineVersion: 1, message: "", reply: null, resultVersion: null }];
+    return p;
+  }
+  it("open with suggestions and keep the user's own lines", () => {
+    const p = parseProjectFile(JSON.stringify(oldFile()))!;
+    expect(p.draft.checklist.every((i) => i.criteria.length > 0)).toBe(true);
+    expect(p.draft.brief.some((s) => s.key === "excluded")).toBe(false);
+    expect(p.draft.boundaries.filter((b) => b.kind === "exclusion" && b.confirmed).map((b) => b.text)).toEqual(["Blog, edited by me"]);
+    expect(p).toMatchObject({ estimate: { hoursPerDay: 8 }, changeReviews: [{ hours: {} }], draft: { settled: [] } });
+  });
+  it("do not get removed suggestions back the next time they are opened", () => {
+    const p = parseProjectFile(JSON.stringify(oldFile()))!;
+    const cleared = { ...p, draft: { ...p.draft, boundaries: [], checklist: p.draft.checklist.map((i) => ({ ...i, criteria: [] })) } };
+    expect(parseProjectFile(JSON.stringify(cleared))).toEqual(cleared);
+  });
+});
+
+it("knows when a new analysis would lose the user's work", () => {
+  const p = parseProjectFile(JSON.stringify(exampleProject()))!;
+  expect(isEdited(p)).toBe(false);
+  expect(isEdited({ ...p, draft: { ...p.draft, tone: "friendly" } })).toBe(false);
+  expect(isEdited({ ...p, draft: { ...p.draft, settled: ["deadline"] } })).toBe(true);
+  expect(isEdited({ ...p, draft: { ...p.draft, boundaries: p.draft.boundaries.slice(1) } })).toBe(true);
+});
+
+it("moves from not ready to ready to quote as points are settled", () => {
+  let p = exampleProject();
+  const draft = (change: Partial<Project["draft"]>) => { p = { ...p, draft: { ...p.draft, ...change } }; };
+  const start = readiness(p);
+  expect(start).toMatchObject({ label: "Not ready to quote", next: { tab: "client" } });
+  expect(start.blockers).toBeGreaterThan(0);
+  expect(start.total - start.settled).toBe(start.pending);
+
+  const open = p.review.findings.filter((f) => f.status !== "confirmed");
+  draft({ settled: open.filter((f) => f.impact === "high").map((f) => f.decisionKey) });
+  expect(readiness(p)).toMatchObject({ label: "Nearly ready to quote", blockers: 0 });
+  draft({ settled: open.map((f) => f.decisionKey) });
+  expect(readiness(p)).toMatchObject({ pending: 0, label: "Nearly ready to quote", next: { text: expect.stringContaining("into the brief"), tab: "brief" } });
+  draft({ brief: p.draft.brief.map((s) => ({ ...s, fields: s.fields.map((f) => ({ ...f, edited: true })) })) });
+  expect(readiness(p).next.text).toContain("Confirm or remove");
+  draft({ boundaries: p.draft.boundaries.map((b) => ({ ...b, confirmed: true })) });
+  expect(readiness(p)).toMatchObject({ label: "Ready to quote", next: { tab: "estimate" } });
+  p = { ...p, estimate: { ...p.estimate, hours: Object.fromEntries(p.draft.checklist.map((i) => [i.id, 5])) } };
+  expect(readiness(p).next.button).toBe("Share the brief");
+});
+
+it("puts confirmed exclusions into the first scope version, once", () => {
+  const p = exampleProject();
+  const payments = p.draft.boundaries.find((b) => b.text.startsWith("Online payments"))!;
+  expect(firstScope(p)).toEqual(scopeFromFindings(p.review.findings));
+  const confirmed = p.draft.boundaries.map((b) => (b.kind === "exclusion" ? { ...b, confirmed: true } : b));
+  const scope = firstScope({ ...p, draft: { ...p.draft, boundaries: confirmed } });
+  expect(scope.filter((i) => /payments/i.test(i.title))).toEqual([expect.objectContaining({ id: payments.findingId, kind: "excluded" })]);
+  expect(scope.find((i) => i.title.startsWith("Hosting"))).toMatchObject({ kind: "excluded" });
+  expect(new Set(scope.map((i) => i.id)).size).toBe(scope.length);
+});
+
+describe("effect of a scope change", () => {
+  const changes = compare("Please add an admin dashboard and a newsletter. Keep the contact form.");
+  const id = (name: string) => changes.find((c) => c.requirement === name)!.id;
+  const review: ChangeReview = { mode: "basic", changes, needsReview: [], id: "r", createdAt: "2027-01-01", baselineVersion: 1, message: "", reply: null, resultVersion: null, hours: { [id("Admin dashboard")]: 10, [id("Contact form")]: 99 } };
+  const estimate = { ...EMPTY_ESTIMATE, rate: 50, bufferPercent: 20, expenses: 400, currency: "INR" };
+
+  it("counts only new and changed work, with the freelancer's own numbers", () => {
+    const impact = changeImpact(review, estimate);
+    expect(impact.extra.map((c) => c.requirement).sort()).toEqual(["Admin dashboard", "Newsletter"]);
+    expect(impact).toMatchObject({ hours: 10, total: 600, days: 2 });
+    expect(impact.unestimated.map((c) => c.requirement)).toEqual(["Newsletter"]);
+    expect(changeImpact(review, { ...estimate, hoursPerDay: 0 }).days).toBeNull();
+  });
+  it("writes a proposal that promises nothing", () => {
+    const text = proposalText({ ...exampleProject(), estimate }, review);
+    expect(text).toContain("- Admin dashboard (new): 10 h, INR 500.00");
+    expect(text).toContain("- Newsletter (new): not estimated yet");
+    expect(text).toContain("Extra cost: INR 600.00");
+    expect(text).toContain("about 2 working days");
+    expect(text).toContain("not a fixed price or a guaranteed date");
+    expect(text).toContain("stays as it is until you approve");
+    expect(text).not.toContain("Contact form");
+  });
+});
+
+it("marks unconfirmed lines and checks in the export and on the client's page", async () => {
+  const p = bakery();
+  const { url } = await createShare(p, "https://x.test");
+  const { shared } = (await openShare(new URL(url).hash))!;
+  const lines = (label: string) => shared.brief.find((s) => s.label === label)!.lines;
+  expect(lines("Exclusions")[0]).toBe('Blog: "No blog please."');
+  expect(lines("Assumptions").every((l) => l.endsWith("(not confirmed yet)"))).toBe(true);
+  expect(lines("When each item is done").length).toBeGreaterThan(0);
+  const text = fullText(p);
+  expect(text).toContain("## Dependencies");
+  expect(text).toContain("(not confirmed yet)");
+  expect(text).toContain("  - Done when: ");
+  expect(url.length).toBeLessThan(8_000);
 });

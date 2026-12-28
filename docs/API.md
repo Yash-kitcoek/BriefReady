@@ -4,7 +4,7 @@ Both endpoints accept and return JSON. Types are defined as Zod schemas in `src/
 
 ## POST /api/analyze
 
-Request: `{ "requestText": "..." }`, 1 to 12,000 characters after trimming.
+Request: `{ "requestText": "...", "template": "website" }`. `requestText` has 1 to 12,000 characters after trimming. `template` is optional: `website`, `ecommerce`, `app` or `design`. It adds open questions for that kind of project, always with the decision `unanswered`.
 
 Response 200:
 
@@ -26,7 +26,7 @@ Response 200:
 }
 ```
 
-`mode` is `ai` or `basic`. `needsReview` holds titles of findings left out because their quote was not in the text.
+Each `checklist` item has `criteria`: suggested checks that show when it is done. `mode` is `ai` or `basic`. `needsReview` holds titles of findings left out because their quote was not in the text.
 
 ## POST /api/compare
 

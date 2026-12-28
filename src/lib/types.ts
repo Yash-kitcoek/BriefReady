@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TEMPLATE_KEYS } from "./templates";
 import { TOPIC_KEYS, type Topic } from "./topics";
 
 export const MAX_LENGTH = 12_000;
@@ -10,6 +11,7 @@ const CategorySchema = z.enum([
   "timeline", "responsibility", "acceptance", "other",
 ]);
 const TopicSchema = z.enum(TOPIC_KEYS);
+const TemplateSchema = z.enum(TEMPLATE_KEYS);
 
 /** What the client's words decide. Status is derived from this in code, so the two can never disagree. */
 const Decision = z.enum(["required", "excluded", "tentative", "conditional", "ambiguous", "conflicting", "unanswered"]);
@@ -49,7 +51,20 @@ const BriefFieldSchema = z.object({
   edited: z.boolean().optional(),
 });
 const BriefSectionSchema = z.object({ key: z.string(), label: z.string(), fields: z.array(BriefFieldSchema) });
-const ChecklistItemSchema = z.object({ id: z.string(), text: z.string(), sourceFindingIds: z.array(z.string()), checked: z.boolean() });
+const ChecklistItemSchema = z.object({
+  id: z.string(), text: z.string(), sourceFindingIds: z.array(z.string()), checked: z.boolean(),
+  /** Checks that show the item is done. Suggested by rules, then edited by the user. */
+  criteria: z.array(z.string()).default([]),
+});
+const BoundarySchema = z.object({
+  id: z.string(),
+  kind: z.enum(["assumption", "exclusion", "dependency"]),
+  text: z.string(),
+  /** False until the freelancer confirms it. Unconfirmed lines are marked everywhere they appear. */
+  confirmed: z.boolean(),
+  note: z.string(),
+  findingId: z.string().nullable(),
+});
 const QuestionSchema = z.object({
   id: z.string(),
   priority: Level,
@@ -70,7 +85,7 @@ const ReviewSchema = z.object({
   questions: z.array(QuestionSchema),
 });
 
-export const RequestSchema = z.object({ requestText: z.string().trim().min(1).max(MAX_LENGTH) });
+export const RequestSchema = z.object({ requestText: z.string().trim().min(1).max(MAX_LENGTH), template: TemplateSchema.optional() });
 export const AnalyzeResponseSchema = z.object({ originalRequest: z.string(), review: ReviewSchema });
 
 // --- Scope changes ---
@@ -131,6 +146,8 @@ const ChangeReviewSchema = CompareResponseSchema.extend({
   reply: z.string().nullable(),
   /** The scope version this review produced, once the freelancer agreed one. */
   resultVersion: z.number().nullable(),
+  /** The freelancer's own extra hours, per change. */
+  hours: z.record(z.string(), z.number().min(0)).default({}),
 });
 
 export const Tone = z.enum(["professional", "friendly", "concise"]);
@@ -140,6 +157,7 @@ const EstimateSchema = z.object({
   bufferPercent: z.number().min(0),
   expenses: z.number().min(0),
   currency: z.string().max(8),
+  hoursPerDay: z.number().min(0).default(8),
 });
 const ShareSchema = z.object({ id: z.string(), hash: z.string(), createdAt: z.string(), expiresAt: z.string() });
 const ClientResponseSchema = z.object({
@@ -157,6 +175,7 @@ export const ProjectSchema = z.object({
   isExample: z.boolean(),
   updatedAt: z.string(),
   originalRequest: z.string(),
+  template: TemplateSchema.optional(),
   /** Analysis as returned. Never edited; the user's edits live in `draft`. */
   review: ReviewSchema,
   draft: z.object({
@@ -166,6 +185,9 @@ export const ProjectSchema = z.object({
     tone: Tone,
     /** null: use the generated message. */
     message: z.string().nullable(),
+    boundaries: z.array(BoundarySchema).default([]),
+    /** decisionKey of each open decision the client has since answered. */
+    settled: z.array(z.string()).default([]),
   }),
   baselines: z.array(BaselineSchema),
   changeReviews: z.array(ChangeReviewSchema),
@@ -193,6 +215,7 @@ export type Category = Finding["category"];
 export type Impact = Finding["impact"];
 export type BriefSection = z.infer<typeof BriefSectionSchema>;
 export type ChecklistItem = z.infer<typeof ChecklistItemSchema>;
+export type Boundary = z.infer<typeof BoundarySchema>;
 export type ClientQuestion = z.infer<typeof QuestionSchema>;
 export type Review = z.infer<typeof ReviewSchema>;
 export type AnalyzeResponse = z.infer<typeof AnalyzeResponseSchema>;
@@ -221,6 +244,7 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   acceptance: "Acceptance",
   other: "Other",
 };
+export const BOUNDARY_LABELS: Record<Boundary["kind"], string> = { assumption: "Assumptions", exclusion: "Exclusions", dependency: "Dependencies" };
 export const DECISION_LABELS: Record<Decision, string> = {
   required: "Required",
   excluded: "Explicitly excluded",

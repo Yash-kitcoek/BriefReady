@@ -63,6 +63,8 @@ const DELIVERY = /\b(launch|live|deadline|deliver(ed|y)?|finish(ed)?|complete(d)
 const MONEY = /[$€£₹]\s?\d|\b\d[\d,.]*k? ?(usd|eur|gbp|inr|dollars|euros|pounds|rupees)\b/i;
 const CLIENT_SUPPLIES = /\b(we|i|[A-Z][a-z]+)( will| can|['’]ll) (share|provide|supply|send|write|give)\b/;
 const MATERIAL = /\b(logos?|text|copy|content|photos?|images?|pictures|prices|brand|videos?|assets|material)\b/i;
+/** "Priya will send photos": the client promises material. */
+export const clientSupplies = (sentence: string) => CLIENT_SUPPLIES.test(sentence) && MATERIAL.test(sentence);
 const APPROVAL = /\b(approv(e|es|al|ed)|sign[- ]?off|acceptance|accepted)\b/i;
 const REVISIONS = /\b(\d+|one|two|three|four|five) (rounds?|sets?) of (revisions?|changes|edits|feedback)\b|\b(\d+|one|two|three) (revisions?|review rounds?)\b/i;
 const SUPPORT = /\b(maintenance|support after|ongoing support|after launch|hosting)\b/i;
@@ -149,8 +151,7 @@ export function basicScan(text: string): Extraction {
     findings.push({ decision: "required", topic, category, title, detail: "Stated directly in the request.", evidenceQuote: quote, conflictQuote: null, impact: "medium", whyItMatters: null, ifUnresolved: null, question: null });
 
   for (const sentence of splitSentences(text)) {
-    const supplies = CLIENT_SUPPLIES.test(sentence) && MATERIAL.test(sentence);
-    if (supplies) confirm("content", "content_asset", "Material the client says they will supply", sentence);
+    if (clientSupplies(sentence)) confirm("content", "content_asset", "Material the client says they will supply", sentence);
     else if (DATE_PATTERN.test(sentence) && DELIVERY.test(sentence)) confirm("deadline", "timeline", "Delivery date", sentence);
     if (MONEY.test(sentence)) confirm("budget", "constraint", "Budget", sentence);
     if (APPROVAL.test(sentence)) confirm("approval", "acceptance", "Approval", sentence);

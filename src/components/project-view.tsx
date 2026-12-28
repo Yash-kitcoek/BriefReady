@@ -6,6 +6,7 @@ import { scoreScope } from "@/lib/score";
 import type { Project } from "@/lib/types";
 import { ClientTab, type Update } from "./client-tab";
 import { CopyButton } from "./copy-button";
+import { BoundariesEditor } from "./boundaries";
 import { BriefEditor, ChecklistEditor } from "./draft";
 import { EstimateTab } from "./estimate-tab";
 import { Evidence, STATUS, STATUSES } from "./findings";
@@ -104,12 +105,13 @@ export function ProjectView({ project, update, heading, saveFailed, loading, err
       {error && <ErrorNotice message={error} onRetry={onRegenerate} />}
 
       <Tabs label="Project sections" tabs={[...TABS]} active={tab} onChange={setTab}>
-        {tab === "overview" && <Overview findings={review.findings} onShow={(id) => { setActiveId(id); setTab("evidence"); }} onWrite={() => setTab("client")} />}
+        {tab === "overview" && <Overview project={project} update={update} onShow={(id) => { setActiveId(id); setTab("evidence"); }} onGo={setTab} />}
         {tab === "evidence" && <Evidence text={project.originalRequest} findings={review.findings} activeId={activeId} onSelect={setActiveId} />}
         {tab === "brief" && (
           <>
             <BriefEditor brief={draft.brief} findings={review.findings} onChange={(brief) => update((p) => ({ ...p, draft: { ...p.draft, brief } }))} />
             <ChecklistEditor items={draft.checklist} onChange={(checklist) => update((p) => ({ ...p, draft: { ...p.draft, checklist } }))} />
+            <BoundariesEditor items={draft.boundaries} onChange={(boundaries) => update((p) => ({ ...p, draft: { ...p.draft, boundaries } }))} />
           </>
         )}
         {tab === "client" && <ClientTab project={project} update={update} />}

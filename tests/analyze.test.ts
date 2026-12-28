@@ -186,3 +186,12 @@ describe("Groq", () => {
     expect(String(fetchMock.mock.calls[0][0])).toContain("api.anthropic.com");
   });
 });
+
+it("adds the project type's questions to the reply, and rejects an unknown type", async () => {
+  fetchMock.mockImplementation(async () => message(JSON.stringify(good)));
+  const { review } = await (await post({ requestText: TEXT, template: "website" })).json();
+  expect(review.mode).toBe("ai");
+  expect(review.findings.find((f: { title: string }) => f.title === "Domain and hosting")).toMatchObject({ status: "missing", evidenceQuote: null });
+  expect(review.checklist.map((c: { text: string }) => c.text)).toEqual(["Contact page"]);
+  expect((await post({ requestText: TEXT, template: "casino" })).status).toBe(400);
+});

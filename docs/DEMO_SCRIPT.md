@@ -8,12 +8,13 @@ Before you start: open the live site in a clean browser window. Allow a minute b
 | 0:20 | Press **Clothing shop**, then **Analyse request** | "This is a normal client message." |
 | 0:35 | Overview: point at the score, open **How this score was worked out** | "Every point lost is explained. It measures clarity, not success." |
 | 0:55 | On "quickly", press **See the client's words** | "Every claim links to the client's own words, and code checks the quote is really there. Payments are 'being considered', not confirmed." |
-| 1:15 | **Brief** tab | "Only confirmed points get in. The rest says To be confirmed." |
-| 1:30 | **Client** tab: change the tone, remove a question, copy | "Nine open points become one message." |
+| 1:10 | Overview: point at **Ready to quote?** and tick one point | "It tells me what still blocks a price, and what to do next." |
+| 1:20 | **Brief** tab, scroll down | "Only confirmed points get in. Each item says when it is done. Assumptions stay marked until I confirm them." |
+| 1:35 | **Client** tab: change the tone, remove a question, copy | "The open points become one message." |
 | 1:50 | **Scope changes**: press **Save as version 1** | "We agreed. This version never changes." |
 | 2:00 | Paste the message below, press **Compare with scope** | "Two weeks later, this arrives." |
 | 2:15 | Compare the dashboard and payments cards | "The dashboard is brand new. Payments were raised earlier but never agreed. It knows the difference." |
-| 2:35 | Show the reply | "A polite answer, ready to edit. Nothing is sent for me." |
+| 2:35 | **Effect on time and cost**: type 12 hours and your rate | "My numbers, not the AI's. It adds the days and cost and writes the proposal." |
 | 2:50 | Close | "Understand the scope, agree on it, protect it." |
 
 New client message:

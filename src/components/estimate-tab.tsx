@@ -9,11 +9,11 @@ import { CardHeader } from "./ui";
 
 const CURRENCIES = ["USD", "EUR", "GBP", "INR", "AUD", "CAD"];
 
-function NumberField({ label, value, onChange, hideLabel }: { label: string; value: number; onChange: (n: number) => void; hideLabel?: boolean }) {
+export function NumberField({ label, value, onChange, hideLabel, disabled }: { label: string; value: number; onChange: (n: number) => void; hideLabel?: boolean; disabled?: boolean }) {
   return (
     <label className="block text-sm">
       <span className={hideLabel ? "sr-only" : "font-medium"}>{label}</span>
-      <input type="number" min={0} step="any" inputMode="decimal" className="field mt-1 text-base" placeholder="0" value={value || ""} onChange={(e) => onChange(Math.max(0, Number(e.target.value) || 0))} />
+      <input type="number" min={0} step="any" inputMode="decimal" className="field mt-1 text-base" placeholder="0" disabled={disabled} value={value || ""} onChange={(e) => onChange(Math.max(0, Number(e.target.value) || 0))} />
     </label>
   );
 }
