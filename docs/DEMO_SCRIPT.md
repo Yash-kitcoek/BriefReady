@@ -15,7 +15,7 @@ Before you start: open the live site in a clean browser window. Allow a minute b
 | 2:00 | Paste the message below, press **Compare with scope** | "Two weeks later, this arrives." |
 | 2:15 | Compare the dashboard and payments cards | "The dashboard is brand new. Payments were raised earlier but never agreed. It knows the difference." |
 | 2:35 | **Effect on time and cost**: type 12 hours and your rate | "My numbers, not the AI's. It adds the days and cost and writes the proposal." |
-| 2:42 | **History**: point at the fingerprint | "Every step is recorded. The client holds the same fingerprint, so neither of us can quietly change what we agreed." |
+| 2:42 | **History**: point at the fingerprint | "Every step is recorded. I send the client this fingerprint with the scope, so both of us would notice a later change." |
 | 2:50 | **Back to dashboard** | "The dashboard keeps warning me until I decide." |
 | 2:55 | Close | "Understand the scope, agree on it, protect it." |
 

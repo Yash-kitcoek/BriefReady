@@ -57,7 +57,7 @@ It works without any key, using the basic keyword scan. For AI reviews, use one 
 npm test                           # rules, API and components; the model is mocked
 npm run typecheck
 npm run build && npm run test:e2e  # browser tests, desktop and mobile; needs Chrome
-npm run eval                       # accuracy on 18 labelled requests
+npm run eval                       # accuracy on 30 requests and 12 scope changes
 ```
 
 Add `BASE_URL=https://...` to run the browser tests against a deployment, or `EVAL_URL=https://...` for the benchmark. Both use AI credit if AI is on there.
@@ -88,7 +88,7 @@ Analysed text goes to the server and, for AI reviews, to the AI provider. BriefR
 ## Limits
 
 - A checked quote proves the words are there, not that they were understood correctly.
-- In three runs of 18 labelled requests, real AI (gpt-oss-120b) found 89 to 93% of the stated points, and 86 to 91% of its findings matched a label. The set is small and its labels need an independent check. See [docs/AI_EVALUATION.md](docs/AI_EVALUATION.md).
+- On 30 labelled requests, real AI (gpt-oss-120b) found 94% of the stated points, 93% of its findings matched a label, and none of 22 open points was wrongly confirmed. On 12 follow-up messages it caught all 7 requests for extra work. This is one run on a small set, and its labels need an independent check. See [docs/AI_EVALUATION.md](docs/AI_EVALUATION.md).
 - The free AI tier allows about one review a minute, shared by all visitors. Past that, the basic scan answers and says so.
 - English only. One request at a time, with no attachments.
 - Projects do not sync between devices.

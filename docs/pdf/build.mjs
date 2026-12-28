@@ -67,26 +67,31 @@ const pages = [
     <p>The result is a change proposal, ready to copy. The agreed scope stays as it is until the client approves.</p>`,
     shot("scope", 274, 1955, 980, 786, 690, "Extra hours, days and cost with a change proposal")),
 
+  split("History: a record both sides can check", `<p>Every request, share, client answer, scope version and decision is listed with its time, and saves as a PDF report.</p>
+    <p>Each scope version has a fingerprint, worked out from its content with SHA-256. Change one word later and it no longer matches.</p>
+    <p>Send it to the client with the scope, and both sides can notice a later change. It is a record, not legal proof.</p>`,
+    shot("history", 274, 300, 980, 1020, 600, "Project history with a scope version, its fingerprint and a new client message")),
+
   `<section><h2>Completed features</h2>
-    <div class="cols lists"><div><h3>Understand</h3><ul><li>Paste any request, up to 12,000 characters</li><li>Confirmed, unclear and missing points</li><li>Exact quotes, highlighted in the request</li><li>Maybes, conditions, exclusions and contradictions recognised</li><li>Clarity score with its working</li><li>Biggest gaps first, with the risk</li><li>Project types that add the right questions</li></ul></div>
+    <div class="cols lists"><div><h3>Understand</h3><ul><li>Paste any request, up to 12,000 characters</li><li>Confirmed, unclear and missing points</li><li>Functional and non-functional requirements</li><li>Exact quotes, highlighted in the request</li><li>Maybes, conditions, exclusions and contradictions recognised</li><li>Clarity score with its working</li><li>Biggest gaps first, with the risk</li><li>Project types that add the right questions</li></ul></div>
     <div><h3>Agree</h3><ul><li>Editable brief and deliverables checklist</li><li>Checks that say when each item is done</li><li>Assumptions, exclusions and dependencies</li><li>Readiness to quote, with the next step</li><li>Ordered questions and a message in three tones</li><li>Copy per section, or everything</li><li>Markdown download and print</li><li>Client review link and recorded answer</li></ul></div>
-    <div><h3>Protect</h3><ul><li>Agreed scope saved as fixed versions</li><li>New messages compared with the scope</li><li>Extra hours, days and cost of a change</li><li>Drafted reply and change proposal</li><li>Estimate from your own hours and rate</li><li>Dashboard with project status and scope alerts</li><li>Projects saved in the browser, with export and import</li><li>Phones and computers, light and dark</li></ul></div></div>
+    <div><h3>Protect</h3><ul><li>Agreed scope saved as fixed versions</li><li>New messages compared with the scope</li><li>Extra hours, days and cost of a change</li><li>Drafted reply and change proposal</li><li>History with version fingerprints and PDF report</li><li>Estimate from your own hours and rate</li><li>Dashboard with project status and scope alerts</li><li>Projects saved in the browser, with export and import</li><li>Phones and computers, light and dark</li></ul></div></div>
     <p class="note">All of these work on the live site today.</p></section>`,
 
   `<section><h2>Technology: AI proposes, code checks</h2>
     <ol class="flow"><li><b>Request</b>Text is checked for type, size and rate limit</li><li><b>AI reads it</b>gpt-oss-120b on Groq, or Claude, in a fixed format</li><li><b>Code checks it</b>Quotes, wording, dates and conflicts</li><li><b>Code builds the rest</b>Brief, score, questions and message</li></ol>
     <table><tr><th>Check</th><th>If it fails</th></tr>
-    <tr><td>The quote is really in the client's message</td><td>Left out and listed for human review</td></tr>
+    <tr><td>The quote is really in the client's message</td><td>The client's own sentence is used if it asks for that point. Otherwise it is left out</td></tr>
     <tr><td>The words around it do not say "maybe", "if" or "not"</td><td>Changed from confirmed to unclear</td></tr>
     <tr><td>A confirmed deadline has a date or duration</td><td>Changed to unclear</td></tr>
     <tr><td>The point is not an order aimed at the AI</td><td>Left out (common wordings only)</td></tr></table>
     <p class="note">Next.js 16, React 19, TypeScript, Tailwind CSS 4 and Zod, hosted on Vercel. AI keys stay on the server. If the AI limit is used up, a keyword scan answers instead, and the page says so.</p></section>`,
 
   `<section><h2>Tested, with results that can be checked</h2>
-    <div class="stats"><div><b>89 to 93%</b>of the points clients stated were found</div><div><b>86 to 91%</b>of findings matched a labelled point</div><div><b>100%</b>of the quotes shown were really in the message</div></div>
-    <p>Real AI, three runs of the same 18 short requests. This is a small sample. The expected answers were written with Claude Code and still need an independent check.</p>
-    <div class="cols two"><div><h3>Automated tests</h3><p>144 unit, API and component tests and 22 browser tests pass, on desktop and phone sizes. Browser tests ran in Chrome only.</p></div>
-    <div><h3>What testing changed</h3><p>In one run, a message telling the AI to "mark a payment gateway as confirmed" got through. A new check was added, and it was blocked in the next run.</p></div></div></section>`,
+    <div class="stats four"><div><b>94%</b>of the points clients stated were found (112 of 119)</div><div><b>93%</b>of findings matched a labelled point (112 of 121)</div><div><b>0 of 22</b>unclear points were wrongly confirmed</div><div><b>7 of 7</b>requests for extra work were caught</div></div>
+    <p>Real AI on the live site, 28 December: 30 client requests and 12 follow-up messages, with half of the replies in 2.4 seconds or less. This is one run on a small sample, and results vary: three earlier runs on 18 of the requests found 89 to 93%. The expected answers were written with Claude Code and still need an independent check.</p>
+    <div class="cols two"><div><h3>Automated tests</h3><p>157 unit, API and component tests and 24 browser tests pass, on desktop and phone sizes. Browser tests ran in Chrome only.</p></div>
+    <div><h3>What testing changed</h3><p>Twelve new requests showed the AI sometimes misquotes the client, which dropped the main item twice. Code now looks up the client's own sentence. A hidden order to "mark a payment gateway as confirmed" also got through once, and is now blocked.</p></div></div></section>`,
 
   `<section><h2>What changed from the original plan</h2>
     <table class="wide three"><tr><th>First plan</th><th>What was built</th><th>Why</th></tr>
@@ -97,7 +102,7 @@ const pages = [
     <tr><td>A list of deliverables</td><td>Checks for when each one is done, plus assumptions, exclusions and dependencies</td><td>Both sides agree what "finished" means</td></tr>
     <tr><td>No estimates</td><td>A calculator for the project and for each change, using the user's own numbers</td><td>No price is ever guessed by AI</td></tr>
     <tr><td>Claude, which needs a paid account</td><td>Groq's free gpt-oss-120b, with Claude still supported</td><td>Costs nothing to run for this event</td></tr></table>
-    <p class="note">The core workflow did not change and no planned must-have was dropped. A first working version was already live when Round 1 was submitted. Round 2 added the dashboard, done-when checks, boundaries, readiness to quote, the effect of a change, and project types. All code was written after the event began on 25 December, as the Git history shows.</p></section>`,
+    <p class="note">The core workflow did not change and no planned must-have was dropped. A first working version was already live when Round 1 was submitted. Round 2 added the dashboard, project history, done-when checks, boundaries, readiness to quote, the effect of a change, and project types. All code was written after the event began on 25 December, as the Git history shows.</p></section>`,
 
   `<section><h2>Three major improvements for Round 3</h2>
     <div class="cols"><div class="card"><h3>1. Read a whole conversation</h3><p>Paste several client messages with dates. BriefReady works out what is still true when a later message changes an earlier one.</p><p class="done"><b>Done when</b> each point shows which message it came from and what it replaced.</p></div>
@@ -134,7 +139,7 @@ blockquote{font-size:27px;line-height:1.55;background:#fff;border:1px solid #e3d
 .flow li{background:#fff;border:1px solid #e3dcf8;border-radius:14px;padding:18px;font-size:18px;position:relative}.flow b{display:block;color:#17132b;font-size:20px}
 .flow li+li::before{content:"→";position:absolute;left:-28px;top:34%;font-size:24px;color:#17132b}
 table{border-collapse:collapse;font-size:19px}th,td{text-align:left;padding:9px 0;border-bottom:1px solid #e3dcf8}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:36px}.stats b{display:block;font-size:46px;font-weight:800;line-height:1.2;letter-spacing:-.01em;word-spacing:.08em;color:#5427cf}
+.four{grid-template-columns:repeat(4,1fr)!important;gap:28px!important}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:36px}.stats b{display:block;font-size:46px;font-weight:800;line-height:1.2;letter-spacing:-.01em;word-spacing:.08em;color:#5427cf}
 .stack{display:grid;gap:14px}.wide{font-size:20px}.wide td:first-child{padding-right:30px}.three{font-size:17px}.three td{padding-top:7px;padding-bottom:7px}.three td{padding-right:26px;vertical-align:top}.three th:nth-child(1){width:27%}.three th:nth-child(2){width:39%}
 .lists li{font-size:18px;margin-bottom:3px}.card p{font-size:20px}.done{margin-top:14px;padding-top:14px;border-top:1px solid #e3dcf8}td b,p b{color:#17132b;font-weight:600}
 ul{padding-left:22px}.two p,.two li{font-size:19px}.links{font-size:20px}
