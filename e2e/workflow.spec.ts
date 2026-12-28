@@ -13,7 +13,7 @@ const tab = async (page: Page, name: string) => {
 const noSidewaysScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
 async function analyse(page: Page, text = DEMO) {
-  await page.goto("/app");
+  await page.goto("/app/new");
   await page.getByLabel("Client request").fill(text);
   await page.getByRole("button", { name: "Analyse request" }).click();
   await expect(page.getByRole("heading", { name: "Scope clarity" })).toBeVisible({ timeout: 100_000 });
@@ -109,8 +109,8 @@ test("full journey: vague request to protected scope", async ({ page, context })
 });
 
 test("client reviews the shared brief and the answer is recorded", async ({ page, context }) => {
-  await page.goto("/app");
-  await page.getByRole("button", { name: "Open the example project" }).click();
+  await page.goto("/app/new");
+  await page.getByRole("link", { name: "Open the example project" }).click();
   await expect(page.getByText("Example project", { exact: true })).toBeVisible();
   await tab(page, "Client");
   await page.getByRole("button", { name: "Create review link" }).click();
@@ -140,8 +140,8 @@ test("client reviews the shared brief and the answer is recorded", async ({ page
 
 test("scoping tools: settle points, confirm assumptions, price a change", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/app");
-  await page.getByRole("button", { name: "Open the example project" }).click();
+  await page.goto("/app/new");
+  await page.getByRole("link", { name: "Open the example project" }).click();
 
   // Readiness follows the points the user settles; the clarity score does not move
   const readiness = page.getByTestId("readiness");
@@ -208,7 +208,7 @@ test("scoping tools: settle points, confirm assumptions, price a change", async 
 });
 
 test("a project type adds questions but confirms nothing", async ({ page }) => {
-  await page.goto("/app");
+  await page.goto("/app/new");
   await page.getByLabel("Client request").fill("We need an app for our library members.");
   await page.getByLabel("Project type (optional)").selectOption({ label: "Mobile app" });
   await page.getByRole("button", { name: "Analyse request" }).click();
@@ -220,7 +220,7 @@ test("a project type adds questions but confirms nothing", async ({ page }) => {
 
 test("a provider failure keeps the text and can be retried", async ({ page }) => {
   await page.route("**/api/analyze", (r) => r.fulfill({ status: 503, json: { error: "We couldn't analyse this right now." } }), { times: 1 });
-  await page.goto("/app");
+  await page.goto("/app/new");
   await expect(page.getByRole("button", { name: "Analyse request" })).toBeDisabled();
   await page.getByLabel("Client request").fill("Build a <b>modern</b> website.");
   await page.getByRole("button", { name: "Analyse request" }).click();
@@ -234,13 +234,13 @@ test("a provider failure keeps the text and can be retried", async ({ page }) =>
 });
 
 test("examples fill the box, filters work, projects can be reopened, moved and deleted", async ({ page }) => {
-  await page.goto("/app");
+  await page.goto("/app/new");
   for (const name of ["Clothing shop", "Consulting firm", "Bakery orders"]) {
     await page.getByRole("button", { name, exact: true }).click();
     await expect(page.getByLabel("Client request")).not.toHaveValue("");
   }
   await noSidewaysScroll(page);
-  await page.getByRole("button", { name: "Open the example project" }).click();
+  await page.getByRole("link", { name: "Open the example project" }).click();
 
   // Opening a project moves focus to its heading, then arrow keys move between tabs
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
@@ -260,17 +260,29 @@ test("examples fill the box, filters work, projects can be reopened, moved and d
   await expect(page.getByRole("button", { name: "Delete project" })).toBeInViewport({ ratio: 1 });
   await noSidewaysScroll(page);
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download project file" }).click()]);
-  await page.getByRole("button", { name: "New request" }).click();
+  await page.getByRole("link", { name: "Back to dashboard" }).click();
   await page.getByLabel("Import project file").setInputFiles({ name: "p.json", mimeType: "application/json", buffer: Buffer.concat(await (await file.createReadStream()).toArray()) });
   await expect(page.getByText("Example project", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "New request" }).click();
-  const open = page.getByRole("button", { name: "Open Example: clothing shop" });
+  await page.getByRole("link", { name: "Back to dashboard" }).click();
+  const open = page.getByRole("link", { name: "View details: Example: clothing shop" });
   await expect(open).toHaveCount(2);
-  page.once("dialog", (d) => d.dismiss());
-  await page.getByRole("button", { name: "Delete Example: clothing shop" }).first().click();
+  const remove = async (answer: "accept" | "dismiss") => {
+    page.once("dialog", (d) => d[answer]());
+    await page.getByLabel("More actions: Example: clothing shop").first().click();
+    await page.getByRole("button", { name: "Delete project" }).click();
+  };
+  await remove("dismiss");
   await expect(open).toHaveCount(2);
-  page.once("dialog", (d) => d.accept());
-  await page.getByRole("button", { name: "Delete Example: clothing shop" }).first().click();
+  await remove("accept");
+  await expect(open).toHaveCount(1);
+  await expect(page.getByText("Project deleted.")).toBeVisible();
+
+  // Opening the other one must not bring the deleted one back
+  await open.click();
+  await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
+  await page.getByRole("link", { name: "Back to dashboard" }).click();
+  await expect(open).toHaveCount(1);
+  await page.reload();
   await expect(open).toHaveCount(1);
 });
 
@@ -280,9 +292,11 @@ for (const [name, width, height] of [["small phone", 320, 640], ["tablet", 768, 
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await noSidewaysScroll(page);
-    await page.goto("/app");
-    await noSidewaysScroll(page);
-    await page.getByRole("button", { name: "Open the example project" }).click();
+    for (const path of ["/app", "/app/scopes", "/app/settings", "/app/new"]) {
+      await page.goto(path);
+      await noSidewaysScroll(page);
+    }
+    await page.getByRole("link", { name: "Open the example project" }).click();
     for (const t of ["Overview", "Evidence", "Brief", "Client", "Scope changes", "Estimate"]) {
       await tab(page, t);
       await noSidewaysScroll(page);
@@ -292,20 +306,74 @@ for (const [name, width, height] of [["small phone", 320, 640], ["tablet", 768, 
 
 test("the firewall's own 429 reply is shown as a message", async ({ page }) => {
   await page.route("**/api/*", (r) => r.fulfill({ status: 429, json: { error: { code: "429", message: "Too Many Requests", id: "x" } } }));
-  await page.goto("/app");
+  await page.goto("/app/new");
   await page.getByLabel("Client request").fill("Build a website.");
   await page.getByRole("button", { name: "Analyse request" }).click();
   await expect(page.getByText("Please wait up to 10 minutes")).toBeVisible();
   await expect(page.getByLabel("Client request")).toHaveValue("Build a website.");
-  await page.getByRole("button", { name: "Open the example project" }).click();
+  await page.getByRole("link", { name: "Open the example project" }).click();
   await tab(page, "Scope changes");
   await page.getByRole("button", { name: "Save as version 1" }).click();
   await page.getByRole("button", { name: "Use the example message" }).click();
   await page.getByRole("button", { name: "Compare with scope" }).click();
-  await expect(page.getByText("Please wait up to 10 minutes")).toBeVisible();
+  await expect(page.getByRole("tabpanel").getByText("Please wait up to 10 minutes")).toBeVisible();
 });
 
-test("the home page explains the app and Open app leads to it", async ({ page }) => {
+test("dashboard, saved scopes, notifications and settings work together", async ({ page }) => {
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+
+  // Settings: a name, a rate for new projects, and a dark page that stays dark
+  await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Settings" }).click();
+  await page.getByLabel("Your name").fill("Asha");
+  await page.getByLabel("Hourly rate").fill("40");
+  await page.getByRole("button", { name: "Dark", exact: true }).click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByLabel("Your name")).toHaveValue("Asha");
+  await page.getByRole("button", { name: "Switch between light and dark" }).click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", "dark");
+
+  // A new project uses them, and appears on the dashboard
+  await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "New project" }).click();
+  await page.getByLabel("Client request").fill("We need a website for our bakery with a contact form.");
+  await page.getByRole("button", { name: "Analyse request" }).click();
+  await expect(page.getByRole("heading", { name: "Clarification questions" })).toBeVisible({ timeout: 100_000 });
+  await noSidewaysScroll(page);
+  await tab(page, "Estimate");
+  await expect(page.getByRole("tabpanel").getByLabel("Hourly rate")).toHaveValue("40");
+
+  // The open section is in the address, so a refresh keeps it
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Estimate" })).toHaveAttribute("aria-selected", "true");
+
+  // An agreed scope, then a request outside it
+  await tab(page, "Scope changes");
+  await page.getByRole("button", { name: "Save as version 1" }).click();
+  await page.getByLabel("New client message", { exact: true }).and(page.locator("textarea")).fill("Please also add an admin dashboard.");
+  await page.getByRole("button", { name: "Compare with scope" }).click();
+  await expect(page.locator("[data-classification=new]").first()).toBeVisible({ timeout: 100_000 });
+  await page.getByRole("link", { name: "Back to dashboard" }).click();
+  const creep = page.getByRole("region", { name: "Scope creep" });
+  await expect(page.getByText("Change waiting", { exact: true })).toBeVisible();
+  await expect(creep).toContainText("1 project has requests outside the agreed scope");
+  await noSidewaysScroll(page);
+  await page.getByRole("banner").getByLabel("Notifications: 1 waiting").click();
+  await page.getByRole("link", { name: /1 scope change waiting/ }).click();
+  await page.getByRole("button", { name: "Keep version 1 as it is" }).click();
+  await expect(page.getByText("You kept version 1.")).toBeVisible();
+
+  await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Saved scopes" }).click();
+  await expect(page.getByRole("link", { name: /^Check a message: / })).toBeVisible();
+  await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Dashboard" }).click();
+  await expect(creep).toContainText("No scope creep detected");
+  await expect(page.getByRole("banner").getByLabel("Notifications: none")).toBeVisible();
+
+  await page.goto("/app/project?id=gone");
+  await expect(page.getByRole("heading", { name: "This project is not in this browser" })).toBeVisible();
+});
+
+test("the home page explains the app and Get started leads to it", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("clear project scopes");
   for (const name of ["Overview", "Evidence", "Brief", "Client", "Scope changes", "Estimate"]) {
@@ -321,9 +389,9 @@ test("the home page explains the app and Open app leads to it", async ({ page })
   await lastStep.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
   await expect(page.getByText("Two weeks later, the client writes").filter({ visible: true })).toBeInViewport();
   await noSidewaysScroll(page);
-  await page.getByRole("banner").getByRole("link", { name: "Open app" }).click();
-  await expect(page).toHaveURL(/\/app$/);
+  await page.getByRole("banner").getByRole("link", { name: "Get started" }).click();
+  await expect(page).toHaveURL(/\/app\/new$/);
   await expect(page.getByLabel("Client request")).toBeEnabled();
   await page.getByRole("link", { name: "BriefReady home" }).click();
-  await expect(page.getByRole("banner").getByRole("link", { name: "Open app" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Get started" })).toBeVisible();
 });

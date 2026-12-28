@@ -7,8 +7,10 @@ await Promise.all([["", 1280, 860], ["mobile-", 390, 844]].map(async ([prefix, w
   const shot = (name) => p.screenshot({ path: `docs/screenshots/${prefix}${name}.png`, fullPage: true });
   await p.goto(url);
   await shot("landing");
-  await p.goto(`${url}/app`);
-  await p.click("text=Open the example project");
+  await p.goto(`${url}/app/new`);
+  await shot("new-project");
+  await p.goto(`${url}/app/project?id=example`);
+  await p.getByRole("tab", { name: "Overview" }).waitFor();
   await shot("overview");
   for (const [label, name] of [["Evidence", "evidence"], ["Brief", "brief"], ["Client", "client"], ["Estimate", "estimate"], ["Scope changes", "scope-start"]]) {
     await p.getByRole("tab", { name: label, exact: true }).click();
@@ -20,14 +22,16 @@ await Promise.all([["", 1280, 860], ["mobile-", 390, 844]].map(async ([prefix, w
   await p.waitForSelector("[data-classification]");
   await p.waitForTimeout(4500); // the toast has gone
   await shot("scope-changes");
+  await p.goto(`${url}/app`);
+  await p.getByText("Change waiting", { exact: true }).waitFor();
+  await shot("dashboard");
 }));
 await b.close();
 
 // Section pictures for the home page: src/assets. Rebuild afterwards.
 const c = await chromium.launch({ channel: "chrome" });
 const page = await c.newPage({ viewport: { width: 1240, height: 1600 }, deviceScaleFactor: 1.5, reducedMotion: "reduce" });
-await page.goto(`${url}/app`);
-await page.click("text=Open the example project");
+await page.goto(`${url}/app/project?id=example`);
 for (const [label, name] of [["Overview", "overview"], ["Evidence", "evidence"], ["Brief", "brief"], ["Client", "client"], ["Estimate", "estimate"], ["Scope changes", "scope-changes"]]) {
   await page.getByRole("tab", { name: label, exact: true }).click();
   if (name === "scope-changes") {
@@ -37,7 +41,7 @@ for (const [label, name] of [["Overview", "overview"], ["Evidence", "evidence"],
     await page.waitForSelector("[data-classification]");
     await page.waitForTimeout(4500);
   }
-  const target = page.getByRole("tabpanel").locator(name === "scope-changes" ? "section[aria-labelledby=changes-heading]" : "section").first();
+  const target = name === "scope-changes" ? page.locator("section[aria-labelledby=changes-heading]") : page.getByRole("tabpanel");
   const box = await target.evaluate((e) => ({ x: document.getElementById("tab-panel").getBoundingClientRect().x, y: e.getBoundingClientRect().y + scrollY, w: document.getElementById("tab-panel").offsetWidth }));
   await page.evaluate(() => scrollTo(0, 0));
   await page.addStyleTag({ content: "header{visibility:hidden}" });

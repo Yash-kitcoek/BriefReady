@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { createResponseCode, openShare } from "@/lib/share";
 import type { ClientResponse, SharedBrief } from "@/lib/types";
 import { CopyButton } from "./copy-button";
+import { Brand } from "./logo";
 
 type State = "loading" | "invalid" | "expired" | { shared: SharedBrief; hash: string };
 
@@ -29,14 +30,14 @@ export function ClientReviewPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <p className="text-xl font-semibold tracking-tight">Brief<span className="bg-unclear-mark px-0.5">Ready</span></p>
+      <Brand />
       <main className="mt-8 space-y-5">
         {state === "loading" && <p role="status">Opening the brief...</p>}
-        {state === "invalid" && <><h1 className="font-serif text-3xl">This review link is not complete</h1><p>Ask the person who sent it to copy the whole link again.</p></>}
-        {state === "expired" && <><h1 className="font-serif text-3xl">This review link has expired</h1><p>Ask the person who sent it for a new one.</p></>}
+        {state === "invalid" && <><h1 className="text-3xl font-bold tracking-tight">This review link is not complete</h1><p>Ask the person who sent it to copy the whole link again.</p></>}
+        {state === "expired" && <><h1 className="text-3xl font-bold tracking-tight">This review link has expired</h1><p>Ask the person who sent it for a new one.</p></>}
         {typeof state === "object" && (
           <>
-            <h1 className="font-serif text-3xl wrap-break-word">Please review this project brief</h1>
+            <h1 className="text-3xl font-bold tracking-tight wrap-break-word">Please review this project brief</h1>
             <p className="text-soft">This is a proposed scope for “{state.shared.name}”. Lines marked “To be confirmed” are still open. Nothing is agreed until you answer.</p>
             <section aria-label="Proposed brief" className="card divide-y divide-line">
               {state.shared.brief.map((s) => (

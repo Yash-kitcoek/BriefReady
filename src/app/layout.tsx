@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
-import { Geist, Newsreader } from "next/font/google";
+import { Caveat, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-const sans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const serif = Newsreader({ variable: "--font-newsreader", subsets: ["latin"] });
+const sans = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"] });
+const hand = Caveat({ variable: "--font-caveat", subsets: ["latin"], weight: "700", preload: false });
+
+/** Runs before the first paint, so a dark page never flashes white. */
+const applyTheme = `try{if(localStorage.getItem("briefready:theme")==="dark")document.documentElement.dataset.theme="dark"}catch{}`;
 
 export const metadata: Metadata = {
   title: "BriefReady: see what a project request really says",
@@ -13,7 +16,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${sans.variable} ${serif.variable} antialiased`}>
+    <html lang="en" suppressHydrationWarning className={`${sans.variable} ${hand.variable} antialiased`}>
+      <head><script dangerouslySetInnerHTML={{ __html: applyTheme }} /></head>
       <body>{children}</body>
     </html>
   );

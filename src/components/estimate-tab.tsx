@@ -7,7 +7,7 @@ import type { Update } from "./client-tab";
 import { CopyButton } from "./copy-button";
 import { CardHeader } from "./ui";
 
-const CURRENCIES = ["USD", "EUR", "GBP", "INR", "AUD", "CAD"];
+export const CURRENCIES = ["USD", "EUR", "GBP", "INR", "AUD", "CAD"];
 
 export function NumberField({ label, value, onChange, hideLabel, disabled }: { label: string; value: number; onChange: (n: number) => void; hideLabel?: boolean; disabled?: boolean }) {
   return (

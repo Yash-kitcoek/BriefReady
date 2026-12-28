@@ -2,7 +2,7 @@
 
 import Image, { type StaticImageData } from "next/image";
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { Tabs } from "./ui";
+import { TabList, TabPanel } from "./ui";
 
 /** Leans towards the mouse. Touch and reduced-motion visitors get it flat. */
 export function Tilt({ children }: { children: ReactNode }) {
@@ -43,7 +43,7 @@ export function Steps({ steps }: { steps: Step[] }) {
           <li key={s.name} className="py-6 lg:flex lg:min-h-[70vh] lg:flex-col lg:justify-center">
             <div className={`rounded-2xl border p-5 transition duration-500 sm:p-6 ${active === i ? "border-line bg-paper shadow-float" : "border-line bg-paper lg:translate-x-2 lg:border-transparent lg:bg-transparent"}`}>
               <h3 className="flex items-center gap-3 text-xl font-semibold">
-                <span className={`grid size-9 shrink-0 place-items-center rounded-lg transition-colors duration-500 ${active === i ? "bg-ink text-white" : "bg-line text-ink max-lg:bg-ink max-lg:text-white"}`}>{i + 1}</span>
+                <span className={`grid size-9 shrink-0 place-items-center rounded-lg transition-colors duration-500 ${active === i ? "bg-brand text-white" : "bg-line text-ink max-lg:bg-brand max-lg:text-white"}`}>{i + 1}</span>
                 {s.name}
               </h3>
               <p className="mt-3 text-lg leading-relaxed text-soft">{s.text}</p>
@@ -69,17 +69,20 @@ export function Explorer({ parts }: { parts: Part[] }) {
   const [name, setName] = useState(parts[0].name);
   const part = parts.find((p) => p.name === name)!;
   return (
-    <Tabs pill label="What is inside a project" tabs={parts.map((p) => ({ key: p.name, label: p.name }))} active={name} onChange={setName}>
-      <div className="grid items-center gap-x-10 gap-y-6 rounded-2xl border border-line bg-paper p-5 shadow-float sm:p-8 lg:grid-cols-[1fr_1.7fr]">
-        <div>
-          <h3 className="font-serif text-3xl">{part.name}</h3>
-          <p className="mt-3 text-lg leading-relaxed">{part.text}</p>
-          <ul className="mt-4 space-y-2">
-            {part.points.map((p) => <li key={p} className="flex gap-2.5 text-soft"><span aria-hidden className="font-semibold text-confirmed">✓</span>{p}</li>)}
-          </ul>
+    <div className="space-y-4">
+      <TabList label="What is inside a project" tabs={parts.map((p) => ({ key: p.name, label: p.name }))} active={name} onChange={setName} />
+      <TabPanel active={name}>
+        <div className="grid items-center gap-x-10 gap-y-6 rounded-2xl border border-line bg-paper p-5 shadow-float sm:p-8 lg:grid-cols-[1fr_1.7fr]">
+          <div>
+            <h3 className="text-3xl font-bold tracking-tight">{part.name}</h3>
+            <p className="mt-3 text-lg leading-relaxed">{part.text}</p>
+            <ul className="mt-4 space-y-2">
+              {part.points.map((p) => <li key={p} className="flex gap-2.5 text-soft"><span aria-hidden className="font-semibold text-confirmed">✓</span>{p}</li>)}
+            </ul>
+          </div>
+          <Image src={part.image} alt={part.alt} sizes="(min-width: 1024px) 680px, 100vw" className="rounded-xl border border-line" />
         </div>
-        <Image src={part.image} alt={part.alt} sizes="(min-width: 1024px) 680px, 100vw" className="rounded-xl border border-line" />
-      </div>
-    </Tabs>
+      </TabPanel>
+    </div>
   );
 }

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { Workspace } from "@/components/workspace";
+import { Dashboard } from "@/components/project-list";
 
-export const metadata: Metadata = { title: "Your projects: BriefReady" };
+export const metadata: Metadata = { title: "Dashboard: BriefReady" };
 
 export default function Page() {
-  return <Workspace />;
+  return <Dashboard />;
 }

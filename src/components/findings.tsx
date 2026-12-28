@@ -5,10 +5,10 @@ import { segment } from "@/lib/evidence";
 import { MARK, rangesOf, TONE_ORDER } from "@/lib/highlight";
 import { CATEGORY_LABELS, DECISION_LABELS, type Category, type Finding, type Status } from "@/lib/types";
 
-export const STATUS: Record<Status, { label: string; icon: string; hint: string; text: string; bar: string }> = {
-  confirmed: { label: "Confirmed", icon: "✓", hint: "The request says this directly.", text: "text-confirmed", bar: "border-l-confirmed" },
-  unclear: { label: "Unclear", icon: "?", hint: "Mentioned, but not settled.", text: "text-unclear", bar: "border-l-unclear" },
-  missing: { label: "Missing", icon: "–", hint: "The request does not answer this, so there is no quote.", text: "text-risk", bar: "border-l-risk" },
+export const STATUS: Record<Status, { label: string; icon: string; short: string; text: string; bar: string }> = {
+  confirmed: { label: "Confirmed", icon: "✓", short: "Clear requirements", text: "text-confirmed", bar: "border-l-confirmed" },
+  unclear: { label: "Unclear", icon: "?", short: "Needs clarification", text: "text-unclear", bar: "border-l-unclear" },
+  missing: { label: "Missing", icon: "–", short: "Not mentioned", text: "text-risk", bar: "border-l-risk" },
 };
 export const STATUSES = Object.keys(STATUS) as Status[];
 
@@ -33,7 +33,7 @@ function Highlighted({ text, findings, activeId, onSelect }: { text: string; fin
   const segments = segment(text, rangesOf(findings, text), TONE_ORDER);
   const firstActive = segments.findIndex((s) => activeId && s.ids.includes(activeId));
   return (
-    <p className="mt-4 font-serif text-xl leading-loose whitespace-pre-wrap wrap-break-word">
+    <p className="mt-4 text-lg leading-loose whitespace-pre-wrap wrap-break-word">
       {segments.map((s, i) => {
         if (!s.tone) return s.text;
         const active = !!activeId && s.ids.includes(activeId);
@@ -73,8 +73,8 @@ function Detail({ finding: f }: { finding: Finding }) {
       <dl className="mt-4 grid gap-x-5 gap-y-2.5 sm:grid-cols-[8.5rem_1fr]">
         <dt className="text-soft">Client’s words</dt>
         <dd>
-          {f.evidenceQuote ? <span className="font-serif text-lg whitespace-pre-wrap wrap-break-word">“{f.evidenceQuote}”</span> : "None. The request does not answer this."}
-          {f.conflictQuote && <span className="mt-1 block font-serif text-lg whitespace-pre-wrap wrap-break-word">but also: “{f.conflictQuote}”</span>}
+          {f.evidenceQuote ? <span className="whitespace-pre-wrap wrap-break-word">“{f.evidenceQuote}”</span> : "None. The request does not answer this."}
+          {f.conflictQuote && <span className="mt-1 block whitespace-pre-wrap wrap-break-word">but also: “{f.conflictQuote}”</span>}
           {f.offsets.length > 1 && <span className="mt-1 block text-sm text-soft">These words appear {f.offsets.length} times. All are highlighted, so check which one applies.</span>}
         </dd>
         {f.whyItMatters && <><dt className="text-soft">Why it matters</dt><dd>{f.whyItMatters}</dd></>}
@@ -124,7 +124,7 @@ function FindingList({ findings, activeId, onSelect }: { findings: Finding[]; ac
                     type="button"
                     aria-pressed={activeId === f.id}
                     onClick={() => onSelect(f.id)}
-                    className={`flex min-h-11 w-full cursor-pointer flex-wrap items-center justify-between gap-x-4 rounded-lg border border-l-4 px-3 py-2 text-left transition-colors ${STATUS[s].bar} ${activeId === f.id ? "border-ink bg-desk" : "border-line hover:bg-desk"}`}
+                    className={`flex min-h-11 w-full cursor-pointer flex-wrap items-center justify-between gap-x-4 rounded-lg border border-l-4 px-3 py-2 text-left transition-colors ${STATUS[s].bar} ${activeId === f.id ? "border-pen bg-tint" : "border-line hover:bg-tint"}`}
                   >
                     <span className="font-medium">{f.title}</span>
                     <span className="text-sm text-soft">{DECISION_LABELS[f.decision]}</span>

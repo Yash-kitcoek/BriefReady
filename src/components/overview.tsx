@@ -1,18 +1,75 @@
 "use client";
 
+import { questionsText } from "@/lib/export";
 import { PRIORITY_LABELS } from "@/lib/messages";
 import { readiness } from "@/lib/readiness";
 import { openDecisions } from "@/lib/review";
 import { SCORE_BANDS, scoreScope } from "@/lib/score";
-import type { Finding, Impact, Project } from "@/lib/types";
+import type { Finding, Impact, Project, Status } from "@/lib/types";
 import type { Update } from "./client-tab";
+import { CopyButton } from "./copy-button";
 import { STATUS, STATUSES } from "./findings";
+import { Icon, type IconName } from "./icons";
+import { Mascot } from "./mascot";
 import { CardHeader } from "./ui";
 
+type Destination = "evidence" | "brief" | "client" | "estimate";
 const SEVERITY: Record<Impact, string> = { high: "bg-risk-mark text-risk", medium: "bg-unclear-mark text-ink", low: "bg-desk text-soft" };
 const MAX_GAPS = 5;
+const TILE: Record<Status, { icon: IconName; box: string; dot: string }> = {
+  confirmed: { icon: "check", box: "bg-confirmed-mark", dot: "bg-confirmed" },
+  unclear: { icon: "question", box: "bg-unclear-mark", dot: "bg-unclear" },
+  missing: { icon: "alert", box: "bg-risk-mark", dot: "bg-risk" },
+};
 
-function Readiness({ project, onGo }: { project: Project; onGo: (tab: "brief" | "client" | "estimate") => void }) {
+/** What was found, the message it came from and what to ask: enough to act on without reading further. */
+function Summary({ project, onGo }: { project: Project; onGo: (tab: Destination) => void }) {
+  const { findings } = project.review;
+  const { questions } = project.draft;
+  return (
+    <>
+      <ul aria-label="What we found" className="grid gap-3 sm:grid-cols-3">
+        {STATUSES.map((s) => {
+          const n = findings.filter((f) => f.status === s).length;
+          return (
+            <li key={s} className={`flex items-start gap-3 rounded-2xl p-4 ${TILE[s].box}`}>
+              <span className={`grid size-9 shrink-0 place-items-center rounded-full text-paper ${TILE[s].dot}`}><Icon name={TILE[s].icon} /></span>
+              <p><strong className="block">{STATUS[s].label}</strong><span className="text-xl font-bold">{n}</span> {n === 1 ? "item" : "items"}<span className="block text-sm">{STATUS[s].short}</span></p>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="grid items-stretch gap-5 xl:grid-cols-[minmax(0,1fr)_14rem]">
+        <div className="space-y-5">
+          <section aria-labelledby="request-heading" className="card">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="request-heading" className="flex items-center gap-2 text-lg font-bold"><Icon name="quote" className="size-5 text-pen" /> Client request</h2>
+              <button type="button" className="btn" onClick={() => onGo("evidence")}>See the evidence</button>
+            </div>
+            <p className="mt-3 line-clamp-6 leading-relaxed whitespace-pre-wrap wrap-break-word">{project.originalRequest}</p>
+          </section>
+          <section aria-labelledby="ask-heading" className="card">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="ask-heading" className="flex items-center gap-2 text-lg font-bold"><Icon name="spark" className="size-5 text-pen" /> Clarification questions</h2>
+              <CopyButton label="Copy all" name="Copy all questions" text={questionsText(questions)} disabled={!questions.length} />
+            </div>
+            <ul className="mt-3 space-y-2">
+              {questions.slice(0, 3).map((q) => <li key={q.id} className="flex items-start gap-3 rounded-xl bg-tint p-3"><span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-brand text-white"><Icon name="question" className="size-4" /></span>{q.question}</li>)}
+            </ul>
+            {!questions.length && <p className="mt-3">No open questions.</p>}
+            <button type="button" className="btn btn-primary mt-4 min-h-11 w-full" onClick={() => onGo("client")}>{questions.length > 3 ? `Edit and send all ${questions.length} questions` : "Write to the client"}</button>
+          </section>
+        </div>
+        <div aria-hidden className="grid content-center justify-items-center gap-3 rounded-2xl bg-tint p-4 text-center max-xl:hidden">
+          <Mascot className="w-full" />
+          <p className="-rotate-3 font-hand text-3xl leading-tight text-pen">From confusion to clarity!</p>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Readiness({ project, onGo }: { project: Project; onGo: (tab: Destination) => void }) {
   const { label, settled, total, pending, blockers, unconfirmed, next } = readiness(project);
   const numbers = [[`${settled} of ${total}`, "points settled"], [pending, "still open"], [blockers, "critical"], [unconfirmed, "suggestions to check"]];
   return (
@@ -44,7 +101,7 @@ function Settled({ finding, checked, onChange }: { finding: Finding; checked: bo
   );
 }
 
-export function Overview({ project, update, onShow, onGo }: { project: Project; update: Update; onShow: (id: string) => void; onGo: (tab: "brief" | "client" | "estimate") => void }) {
+export function Overview({ project, update, onShow, onGo }: { project: Project; update: Update; onShow: (id: string) => void; onGo: (tab: Destination) => void }) {
   const { findings } = project.review;
   const { settled } = project.draft;
   const toggle = (key: string) => update((p) => ({ ...p, draft: { ...p.draft, settled: p.draft.settled.includes(key) ? p.draft.settled.filter((k) => k !== key) : [...p.draft.settled, key] } }));
@@ -56,39 +113,31 @@ export function Overview({ project, update, onShow, onGo }: { project: Project; 
 
   return (
     <>
-      <section aria-labelledby="score-heading" className="card grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <div>
-          <h2 id="score-heading" className="text-lg font-semibold">Scope clarity</h2>
-          <p className="mt-2 flex flex-wrap items-baseline gap-x-3">
-            <span data-testid="score" className="font-serif text-6xl leading-none">{score}</span>
-            <span className="text-soft">out of 100</span>
-            <strong>{label}</strong>
-          </p>
-          <div aria-hidden className="mt-4">
-            <div className="relative h-3 rounded-sm bg-line">
-              <div className={`h-full rounded-sm ${score >= 65 ? "bg-confirmed" : score >= 40 ? "bg-unclear" : "bg-risk"}`} style={{ width: `${score}%` }} />
-              {SCORE_BANDS.filter((b) => b.min).map((b) => <span key={b.min} className="absolute top-0 h-full w-0.5 bg-paper" style={{ left: `${b.min}%` }} />)}
-            </div>
+      <Summary project={project} onGo={onGo} />
+
+      <section aria-labelledby="score-heading" className="card">
+        <h2 id="score-heading" className="text-lg font-semibold">Scope clarity</h2>
+        <p className="mt-2 flex flex-wrap items-baseline gap-x-3">
+          <span data-testid="score" className="text-5xl leading-none font-extrabold tracking-tight">{score}</span>
+          <span className="text-soft">out of 100</span>
+          <strong>{label}</strong>
+        </p>
+        <div aria-hidden className="mt-4">
+          <div className="relative h-3 rounded-sm bg-line">
+            <div className={`h-full rounded-sm ${score >= 65 ? "bg-confirmed" : score >= 40 ? "bg-unclear" : "bg-risk"}`} style={{ width: `${score}%` }} />
+            {SCORE_BANDS.filter((b) => b.min).map((b) => <span key={b.min} className="absolute top-0 h-full w-0.5 bg-paper" style={{ left: `${b.min}%` }} />)}
           </div>
-          <p className="mt-3 text-sm text-soft">This measures how clear the client’s message is. It does not predict whether the project will succeed.</p>
-          <details className="mt-3 text-sm">
-            <summary className="cursor-pointer font-medium">How this score was worked out</summary>
-            <p className="mt-2">It starts at 100. Each open decision takes points off once, more for missing and high-impact ones.</p>
-            <ul className="mt-2 space-y-1">
-              {deductions.map((d) => <li key={d.finding.id} className="flex justify-between gap-4"><span>{d.finding.title} ({STATUS[d.finding.status].label.toLowerCase()}, {d.finding.impact} impact)</span><span>−{d.points}</span></li>)}
-            </ul>
-            {nothingAgreed && <p className="mt-2">Nothing in the request is confirmed, so the score cannot go above 39.</p>}
-            {excluded.length > 0 && <p className="mt-2">No points were lost for things the client ruled out: {excluded.map((f) => f.title).join(", ")}.</p>}
-          </details>
         </div>
-        <dl className="grid content-start gap-4 border-line lg:border-l lg:pl-6">
-          {STATUSES.map((s) => (
-            <div key={s} className="flex items-baseline gap-3">
-              <dd className={`min-w-10 text-3xl font-semibold ${STATUS[s].text}`}>{findings.filter((f) => f.status === s).length}</dd>
-              <dt><span className="font-medium">{STATUS[s].label}</span> <span className="block text-sm text-soft">{STATUS[s].hint}</span></dt>
-            </div>
-          ))}
-        </dl>
+        <p className="mt-3 text-sm text-soft">This measures how clear the client’s message is. It does not predict whether the project will succeed.</p>
+        <details className="mt-3 text-sm">
+          <summary className="cursor-pointer font-medium">How this score was worked out</summary>
+          <p className="mt-2">It starts at 100. Each open decision takes points off once, more for missing and high-impact ones.</p>
+          <ul className="mt-2 space-y-1">
+            {deductions.map((d) => <li key={d.finding.id} className="flex justify-between gap-4"><span>{d.finding.title} ({STATUS[d.finding.status].label.toLowerCase()}, {d.finding.impact} impact)</span><span>−{d.points}</span></li>)}
+          </ul>
+          {nothingAgreed && <p className="mt-2">Nothing in the request is confirmed, so the score cannot go above 39.</p>}
+          {excluded.length > 0 && <p className="mt-2">No points were lost for things the client ruled out: {excluded.map((f) => f.title).join(", ")}.</p>}
+        </details>
       </section>
 
       <Readiness project={project} onGo={onGo} />

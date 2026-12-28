@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { basicCompare, firstScope, nextBaseline, scopeFromFindings, verifyChanges } from "@/lib/compare";
 import { calculateEstimate, changeImpact, EMPTY_ESTIMATE, excludedFromEstimate } from "@/lib/estimate";
 import { fullText, proposalText } from "@/lib/export";
@@ -9,7 +9,8 @@ import { buildReview } from "@/lib/review";
 import { createProject, EXAMPLE_CHANGE, EXAMPLES, exampleProject, isEdited, withNewReview } from "@/lib/project";
 import { readiness } from "@/lib/readiness";
 import { createResponseCode, createShare, openShare, readResponseCode } from "@/lib/share";
-import { deleteProject, listProjects, loadActive, parseProjectFile, saveProject } from "@/lib/storage";
+import { ago, projectKind, projectStatus, waitingChanges } from "@/lib/status";
+import { deleteProject, listProjects, loadProject, loadSettings, parseProjectFile, saveProject, saveSettings } from "@/lib/storage";
 import type { Baseline, ChangeReview, Comparison, Project, ScopeItem } from "@/lib/types";
 
 const SCOPE: ScopeItem[] = [
@@ -110,11 +111,31 @@ describe("saving", () => {
     const p = { ...exampleProject(), name: "Edited" };
     p.draft = { ...p.draft, message: "my words" };
     expect(saveProject(p)).toBe(true);
-    expect(loadActive()).toEqual(p);
+    expect(loadProject(p.id)).toEqual(p);
     expect(listProjects()).toHaveLength(1);
     deleteProject(p.id);
     expect(listProjects()).toEqual([]);
-    expect(loadActive()).toBeNull();
+    expect(loadProject(p.id)).toBeNull();
+  });
+  it("keeps a project between pages when the browser refuses to save it", () => {
+    const p = exampleProject();
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
+    expect(saveProject(p)).toBe(false);
+    full.mockRestore();
+    expect(loadProject(p.id)).toEqual(p);
+    expect(listProjects()).toEqual([p]);
+    expect(saveProject(p)).toBe(true);
+    expect(listProjects()).toHaveLength(1);
+    deleteProject(p.id);
+    expect(listProjects()).toEqual([]);
+  });
+  it("remembers settings and survives damaged ones", () => {
+    expect(loadSettings()).toEqual({ name: "", estimate: { rate: 0, currency: "USD", hoursPerDay: 8, bufferPercent: 0 } });
+    const mine = { name: "Asha", estimate: { rate: 900, currency: "INR", hoursPerDay: 6, bufferPercent: 10 } };
+    expect(saveSettings(mine)).toBe(true);
+    expect(loadSettings()).toEqual(mine);
+    localStorage.setItem("briefready:settings", '{"name":5}');
+    expect(loadSettings().name).toBe("");
   });
   it("ignores damaged data and foreign files", () => {
     localStorage.setItem("briefready:project:x", "{broken");
@@ -240,7 +261,7 @@ it("puts confirmed exclusions into the first scope version, once", () => {
 describe("effect of a scope change", () => {
   const changes = compare("Please add an admin dashboard and a newsletter. Keep the contact form.");
   const id = (name: string) => changes.find((c) => c.requirement === name)!.id;
-  const review: ChangeReview = { mode: "basic", changes, needsReview: [], id: "r", createdAt: "2027-01-01", baselineVersion: 1, message: "", reply: null, resultVersion: null, hours: { [id("Admin dashboard")]: 10, [id("Contact form")]: 99 } };
+  const review: ChangeReview = { mode: "basic", changes, needsReview: [], id: "r", createdAt: "2027-01-01", baselineVersion: 1, message: "", reply: null, resultVersion: null, declined: false, hours: { [id("Admin dashboard")]: 10, [id("Contact form")]: 99 } };
   const estimate = { ...EMPTY_ESTIMATE, rate: 50, bufferPercent: 20, expenses: 400, currency: "INR" };
 
   it("counts only new and changed work, with the freelancer's own numbers", () => {
@@ -275,4 +296,27 @@ it("marks unconfirmed lines and checks in the export and on the client's page", 
   expect(text).toContain("(not confirmed yet)");
   expect(text).toContain("  - Done when: ");
   expect(url.length).toBeLessThan(8_000);
+});
+
+describe("dashboard", () => {
+  const p = exampleProject();
+  const v1: Baseline = { version: 1, createdAt: "", note: "", items: SCOPE };
+  const asked = (message: string, part: Partial<ChangeReview> = {}): Project => ({ ...p, baselines: [v1], changeReviews: [{ mode: "basic", changes: compare(message), needsReview: [], id: "r", createdAt: "", baselineVersion: 1, message, reply: null, resultVersion: null, hours: {}, declined: false, ...part }] });
+  it("shows a change as waiting until it is agreed or turned down", () => {
+    expect(waitingChanges(asked("Please add an admin dashboard."))).toHaveLength(1);
+    expect(projectStatus(asked("Please add an admin dashboard.")).label).toBe("Change waiting");
+    for (const project of [asked("Please add an admin dashboard.", { declined: true }), asked("Please add an admin dashboard.", { resultVersion: 2 }), asked("Please keep the contact form.")])
+      expect(projectStatus(project).label).toBe("Scope agreed");
+    expect(projectStatus(p).label).toBe("In progress");
+  });
+  it("picks an icon from the project type, then from the words", () => {
+    expect(projectKind({ ...p, template: "design" })).toBe("design");
+    expect(projectKind(p)).toBe("website");
+    expect(EXAMPLES.map((e) => projectKind(createProject({ originalRequest: e.text, review: buildReview(basicScan(e.text), e.text, "basic") })))).toEqual(["website", "website", "ecommerce"]);
+  });
+  it("says how long ago in words", () => {
+    const now = Date.parse("2027-01-31T12:00:00Z");
+    expect(["2027-01-31T11:59:50Z", "2027-01-31T11:30:00Z", "2027-01-31T09:00:00Z", "2027-01-30T12:00:00Z", "2027-01-29T12:00:00Z", "2027-01-10T12:00:00Z", "2026-11-01T12:00:00Z"].map((t) => ago(t, now)))
+      .toEqual(["just now", "30 minutes ago", "3 hours ago", "yesterday", "2 days ago", "3 weeks ago", "3 months ago"]);
+  });
 });

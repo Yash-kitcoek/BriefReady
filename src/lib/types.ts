@@ -148,6 +148,8 @@ const ChangeReviewSchema = CompareResponseSchema.extend({
   resultVersion: z.number().nullable(),
   /** The freelancer's own extra hours, per change. */
   hours: z.record(z.string(), z.number().min(0)).default({}),
+  /** The freelancer decided to leave the agreed scope as it is. */
+  declined: z.boolean().default(false),
 });
 
 export const Tone = z.enum(["professional", "friendly", "concise"]);
@@ -158,6 +160,11 @@ const EstimateSchema = z.object({
   expenses: z.number().min(0),
   currency: z.string().max(8),
   hoursPerDay: z.number().min(0).default(8),
+});
+/** The user's own defaults, used for new projects. */
+export const SettingsSchema = z.object({
+  name: z.string().max(60).default(""),
+  estimate: EstimateSchema.pick({ rate: true, currency: true, hoursPerDay: true, bufferPercent: true }).default({ rate: 0, currency: "USD", hoursPerDay: 8, bufferPercent: 0 }),
 });
 const ShareSchema = z.object({ id: z.string(), hash: z.string(), createdAt: z.string(), expiresAt: z.string() });
 const ClientResponseSchema = z.object({
@@ -228,6 +235,7 @@ export type Baseline = z.infer<typeof BaselineSchema>;
 export type ChangeReview = z.infer<typeof ChangeReviewSchema>;
 export type Tone = z.infer<typeof Tone>;
 export type Estimate = z.infer<typeof EstimateSchema>;
+export type Settings = z.infer<typeof SettingsSchema>;
 export type Project = z.infer<typeof ProjectSchema>;
 export type SharedBrief = z.infer<typeof SharedBriefSchema>;
 export type ClientResponse = z.infer<typeof ClientResponseSchema>;

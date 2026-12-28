@@ -1,28 +1,55 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-serif: var(--font-newsreader);
-  --color-desk: #f5f4f0;
+  --font-sans: var(--font-jakarta);
+  --font-hand: var(--font-caveat);
+}
+
+@theme {
+  --color-desk: #f7f4ff;
   --color-paper: #ffffff;
-  --color-ink: #14243a;
-  --color-soft: #515d6b;
-  --color-line: #d9d7ce;
-  --color-pen: #1d4ed8;
-  --color-confirmed: #14603c;
-  --color-confirmed-mark: #c5ecd2;
-  --color-unclear: #7d4600;
-  --color-unclear-mark: #ffe08f;
-  --color-risk: #a3231f;
-  --color-risk-mark: #fbdcd8;
-  --shadow-float: 0 2px 4px rgb(20 36 58 / 0.05), 0 18px 40px -12px rgb(20 36 58 / 0.18);
-  --shadow-card: 0 1px 2px rgb(20 36 58 / 0.05), 0 4px 14px rgb(20 36 58 / 0.04);
+  --color-tint: #ede7ff;
+  --color-ink: #17132b;
+  --color-soft: #5b5675;
+  --color-line: #e3dcf8;
+  --color-brand: #5b30d6;
+  --color-pen: #5427cf;
+  --color-confirmed: #0b6b3c;
+  --color-confirmed-mark: #d2f5e1;
+  --color-unclear: #8a4f00;
+  --color-unclear-mark: #ffefc4;
+  --color-risk: #b01e33;
+  --color-risk-mark: #ffe1e4;
+  --shadow-float: 0 2px 6px rgb(60 30 150 / 0.06), 0 22px 48px -14px rgb(60 30 150 / 0.28);
+  --shadow-card: 0 1px 2px rgb(60 30 150 / 0.05), 0 6px 18px rgb(60 30 150 / 0.05);
+}
+
+/* Every pair of text and background in both themes has a contrast of at least 5.5 to 1. */
+[data-theme="dark"] {
+  --color-desk: #110d20;
+  --color-paper: #1b1530;
+  --color-tint: #2a2150;
+  --color-ink: #f2eeff;
+  --color-soft: #b6aed3;
+  --color-line: #372d5c;
+  --color-brand: #6b42e6;
+  --color-pen: #b7a2ff;
+  --color-confirmed: #74dfa5;
+  --color-confirmed-mark: #14432e;
+  --color-unclear: #ffcd6b;
+  --color-unclear-mark: #4d380c;
+  --color-risk: #ff9ca6;
+  --color-risk-mark: #561c29;
+  --shadow-float: 0 22px 48px -14px rgb(0 0 0 / 0.6);
+  --shadow-card: 0 6px 18px rgb(0 0 0 / 0.25);
+  color-scheme: dark;
 }
 
 html {
-  color-scheme: light;
   scroll-behavior: smooth;
-  scroll-padding-top: 6.5rem;
+  scroll-padding-top: 6rem;
   interpolate-size: allow-keywords;
 }
 
@@ -39,16 +66,16 @@ body {
 
 @layer components {
   .btn {
-    @apply inline-flex min-h-10 cursor-pointer items-center justify-center rounded-lg border border-line bg-paper px-3.5 text-sm font-medium transition duration-200 not-disabled:hover:-translate-y-0.5 not-disabled:hover:shadow-card not-disabled:active:translate-y-0 not-disabled:hover:border-ink disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-paper px-3.5 text-sm font-medium transition duration-200 not-disabled:hover:-translate-y-0.5 not-disabled:hover:shadow-card not-disabled:active:translate-y-0 not-disabled:hover:border-pen disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply border-ink bg-ink px-5 text-white not-disabled:hover:border-pen not-disabled:hover:bg-pen;
+    @apply border-brand bg-brand px-5 text-white not-disabled:hover:brightness-115;
   }
   .btn-lg {
-    @apply min-h-13 rounded-xl px-7 text-lg;
+    @apply min-h-13 px-7 text-base font-semibold;
   }
   .nav-link {
-    @apply underline decoration-transparent decoration-3 underline-offset-8 transition hover:decoration-unclear-mark;
+    @apply font-medium underline decoration-transparent decoration-2 underline-offset-8 transition hover:decoration-pen;
   }
   .link {
     @apply min-h-8 cursor-pointer text-left text-sm font-medium text-pen underline underline-offset-2 hover:text-ink;
@@ -57,35 +84,27 @@ body {
     @apply rounded-2xl border border-line bg-paper p-5 shadow-card sm:p-6;
   }
   .field {
-    @apply w-full min-w-0 resize-y rounded-lg border border-line bg-paper px-3 py-2 leading-relaxed hover:border-soft;
+    @apply w-full min-w-0 resize-y rounded-xl border border-line bg-paper px-3 py-2 leading-relaxed hover:border-soft;
     field-sizing: content;
   }
   .menu-item {
-    @apply min-h-10 cursor-pointer rounded-lg px-3 text-left text-sm font-medium hover:bg-desk disabled:cursor-not-allowed disabled:opacity-50;
+    @apply min-h-10 cursor-pointer rounded-lg px-3 text-left text-sm font-medium hover:bg-tint disabled:cursor-not-allowed disabled:opacity-50;
   }
   .notice {
     @apply rounded-md border border-unclear bg-unclear-mark/30 p-3 text-sm;
   }
 }
 
-.marked {
-  @apply box-decoration-clone rounded-sm px-[0.12em];
+/* A hand-drawn line under one word. */
+.swoosh {
+  @apply inline-block bg-no-repeat pb-[0.12em];
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cpath d='M4 10C50 2 130 1 196 7' fill='none' stroke='%237c55ee' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-position: 0 100%;
+  background-size: 100% 0.16em;
 }
 
 /* Extra polish. Without support, or with reduced motion, everything is simply visible and still. */
 @media (prefers-reduced-motion: no-preference) {
-  .sweep {
-    background-image: linear-gradient(currentColor, currentColor);
-    background-color: transparent;
-    background-repeat: no-repeat;
-    animation: sweep 0.7s ease-out both;
-  }
-  .sweep.bg-confirmed-mark {
-    background-image: linear-gradient(var(--color-confirmed-mark), var(--color-confirmed-mark));
-  }
-  .sweep.bg-unclear-mark {
-    background-image: linear-gradient(var(--color-unclear-mark), var(--color-unclear-mark));
-  }
   .chip {
     animation: float 5s ease-in-out infinite alternate;
   }
@@ -136,10 +155,6 @@ body {
   }
 }
 
-@keyframes sweep {
-  from { background-size: 0% 100%; }
-  to { background-size: 100% 100%; }
-}
 @keyframes float {
   from { translate: 0 -6px; }
   to { translate: 0 6px; }
@@ -167,5 +182,6 @@ body {
 @media print {
   body {
     background: white;
+    color: black;
   }
 }

@@ -7,6 +7,7 @@ import { segment } from "@/lib/evidence";
 import { MARK } from "@/lib/highlight";
 import { changeMessage } from "@/lib/messages";
 import { EXAMPLE_CHANGE } from "@/lib/project";
+import { waitingChanges } from "@/lib/status";
 import { CompareResponseSchema, MAX_LENGTH, type Baseline, type Change, type ChangeReview, type Classification, type Project, type ScopeItem } from "@/lib/types";
 import type { Update } from "./client-tab";
 import { CopyButton } from "./copy-button";
@@ -96,7 +97,7 @@ function CompareChanges({ project, current, update }: { project: Project; curren
       const data = await response.json().catch(() => null);
       if (!response.ok) return setError(errorMessage(response.status, data, "We couldn't compare this right now. Your text is still here."));
       const result = CompareResponseSchema.parse(data);
-      const review: ChangeReview = { ...result, id: crypto.randomUUID(), createdAt: new Date().toISOString(), baselineVersion: current.version, message: message.trim(), reply: null, resultVersion: null, hours: {} };
+      const review: ChangeReview = { ...result, id: crypto.randomUUID(), createdAt: new Date().toISOString(), baselineVersion: current.version, message: message.trim(), reply: null, resultVersion: null, hours: {}, declined: false };
       update((p) => ({ ...p, changeReviews: [...p.changeReviews, review] }));
       setMessage("");
     } catch {
@@ -116,7 +117,7 @@ function CompareChanges({ project, current, update }: { project: Project; curren
         <section aria-labelledby="new-message-heading" className="card">
           <CardHeader id="new-message-heading" title="New client message" note="Paste it here to see how it compares with the agreed scope." />
           <form onSubmit={(e) => { e.preventDefault(); compare(); }}>
-            <textarea className="field mt-3 min-h-32 font-serif text-lg" aria-label="New client message" maxLength={MAX_LENGTH} disabled={loading} value={message} onChange={(e) => setMessage(e.target.value)} />
+            <textarea className="field mt-3 min-h-32 text-lg" aria-label="New client message" maxLength={MAX_LENGTH} disabled={loading} value={message} onChange={(e) => setMessage(e.target.value)} />
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="submit" className="btn btn-primary" disabled={!message.trim() || loading}>{loading ? "Comparing..." : "Compare with scope"}</button>
               {project.isExample && <button type="button" className="btn" disabled={loading} onClick={() => setMessage(EXAMPLE_CHANGE)}>Use the example message</button>}
@@ -141,6 +142,7 @@ function Changes({ project, review, current, update }: { project: Project; revie
     edit((r) => ({ ...r, changes: r.changes.map((c) => (c.id === id ? { ...c, ...part } : c)) }));
   };
   const saved = review.resultVersion !== null;
+  const waiting = waitingChanges(project).length > 0;
   const accepted = review.changes.filter((c) => c.accepted);
   const reply = review.reply ?? changeMessage(review.changes);
   const ranges = review.changes.flatMap((c) => c.offsets.map((start) => ({ id: c.id, tone: c.classification, start, end: start + c.evidenceQuote.length })));
@@ -157,7 +159,7 @@ function Changes({ project, review, current, update }: { project: Project; revie
       <div className="grid items-start gap-5 lg:grid-cols-[1.3fr_1fr]">
         <section aria-labelledby="changes-heading" className="card">
           <CardHeader id="changes-heading" title="Detected changes" note={`Compared with version ${review.baselineVersion}. Correct any label you disagree with.`} />
-          <p className="mt-4 border-l-4 border-line pl-4 font-serif text-lg leading-relaxed whitespace-pre-wrap wrap-break-word">
+          <p className="mt-4 border-l-4 border-line pl-4 text-lg leading-relaxed whitespace-pre-wrap wrap-break-word">
             {segment(review.message, ranges, TONES).map((s, i) => (s.tone ? <mark key={i} className={`${MARK[s.tone]} text-ink`}>{s.text}</mark> : s.text))}
           </p>
           {review.mode === "basic" && <p className="notice mt-4"><strong>Basic comparison, not AI.</strong> It matches known feature words, so it can miss requests. Read the message yourself too.</p>}
@@ -174,7 +176,7 @@ function Changes({ project, review, current, update }: { project: Project; revie
                 </div>
                 <dl className="mt-2 grid gap-x-4 gap-y-1.5 text-[0.95rem] sm:grid-cols-[8rem_1fr]">
                   <dt className="text-soft">Original scope</dt><dd>{c.originalState}</dd>
-                  <dt className="text-soft">Client’s words</dt><dd className="font-serif wrap-break-word">“{c.evidenceQuote}”</dd>
+                  <dt className="text-soft">Client’s words</dt><dd className="wrap-break-word">“{c.evidenceQuote}”</dd>
                   <dt className="text-soft">Difference</dt><dd>{c.why}</dd>
                   <dt className="text-soft">Possible impact</dt><dd>{c.potentialImpact}</dd>
                   <dt className="text-soft">Next step</dt><dd className="font-medium">{c.action}</dd>
@@ -190,7 +192,13 @@ function Changes({ project, review, current, update }: { project: Project; revie
           </ul>
           {review.changes.length > 0 && (saved
             ? <p className="mt-4 text-sm">Agreed changes were saved as version {review.resultVersion}.</p>
-            : <button type="button" className="btn mt-4" disabled={!accepted.length} onClick={saveVersion}>Save as version {current.version + 1}</button>)}
+            : (
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <button type="button" className="btn" disabled={!accepted.length} onClick={saveVersion}>Save as version {current.version + 1}</button>
+              {waiting && <button type="button" className="btn" onClick={() => edit((r) => ({ ...r, declined: true }))}>Keep version {current.version} as it is</button>}
+              {review.declined && <p className="text-sm">You kept version {current.version}. <button type="button" className="link min-h-0" onClick={() => edit((r) => ({ ...r, declined: false }))}>Undo</button></p>}
+            </div>
+          ))}
         </section>
 
         <section aria-labelledby="reply-heading" className="card lg:sticky lg:top-24">
@@ -226,7 +234,7 @@ function History({ project }: { project: Project }) {
         {earlier.map((r) => (
           <details key={r.id} className="py-3">
             <summary className="cursor-pointer"><span className="font-medium">Client message</span>, {day(r.createdAt)}, compared with version {r.baselineVersion}</summary>
-            <p className="mt-2 font-serif whitespace-pre-wrap wrap-break-word">“{r.message}”</p>
+            <p className="mt-2 whitespace-pre-wrap wrap-break-word">“{r.message}”</p>
             <ul className="mt-2 list-disc pl-5">{r.changes.map((c) => <li key={c.id}>{CLASSIFICATION_LABELS[c.classification]}: {c.requirement}</li>)}</ul>
           </details>
         ))}
