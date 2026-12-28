@@ -53,14 +53,15 @@ const TERMS: Term[] = [
   term("Mobile-friendly layout", "platform", "constraint", "mobile[- ]friendly|mobile[- ]responsive|responsive|(?:good|well|works?) on (?:mobiles?|phones?)|on mobile"),
   term("Website", "deliverables", "deliverable", "web ?sites?|(?<!on-)sites?"),
   term("Web app", "deliverables", "deliverable", "web ?app(?:lication)?s?"),
-  term("Logo design", "deliverables", "deliverable", "logo design|(?:design|create|make|need|want)(?: us| me)? (?:a |an |our |the )?(?:new )?logo"),
+  term("Logo design", "deliverables", "deliverable", "logo design|(?:re-?design|design|create|make|need|want)(?: us| me)? (?:a |an |our |the )?(?:new )?logo"),
   term("Accessibility", "platform", "constraint", "accessib(?:le|ility)|wcag"),
   ...["WordPress", "Shopify", "Wix", "Webflow", "React", "Android", "iOS"].map((name) => term(name, "platform", "constraint", name)),
 ];
 
-export const DATE_PATTERN = /\b\d{1,2}(st|nd|rd|th)? (of )?(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?)\b( \d{4}\b)?|\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?)\.? \d{1,4}\b|\b\d{1,2}[/.]\d{1,2}[/.]\d{2,4}\b|\b\d{4}-\d{2}-\d{2}\b|\b(in|within) (\d+|one|two|three|four|five|six) (days?|weeks?|months?)\b/i;
+export const DATE_PATTERN = /\b\d{1,2}(st|nd|rd|th)? (of )?(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?)\b( \d{4}\b)?|\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?)\.? \d{1,4}\b|\b\d{1,2}[/.]\d{1,2}[/.]\d{2,4}\b|\b\d{4}-\d{2}-\d{2}\b|\b(in|within) (\d+|one|two|three|four|five|six) (days?|weeks?|months?)\b|\b(this|next|by|before|on) (mon|tues|wednes|thurs|fri|satur|sun)day\b|\b(by|before) (diwali|holi|eid|christmas|new year|easter)\b/i;
 const DELIVERY = /\b(launch|live|deadline|deliver(ed|y)?|finish(ed)?|complete(d)?|done|ready|need it|by|within|before|in)\b/i;
-const MONEY = /[$€£₹]\s?\d|\b\d[\d,.]*k? ?(usd|eur|gbp|inr|dollars|euros|pounds|rupees)\b/i;
+const NO_RUSH = /\b(no (rush|hurry)|take your time|not urgent|whenever you can)\b/i;
+const MONEY = /[$€£₹]\s?\d|\brs\.?\s?\d|\b\d[\d,.]*k? ?(usd|eur|gbp|inr|dollars|euros|pounds|rupees)\b/i;
 const CLIENT_SUPPLIES = /\b(we|i|[A-Z][a-z]+)( will| can|['’]ll) (share|provide|supply|send|write|give)\b/;
 const MATERIAL = /\b(logos?|text|copy|content|photos?|images?|pictures|prices|brand|videos?|assets|material)\b/i;
 /** "Priya will send photos": the client promises material. */
@@ -127,6 +128,20 @@ export function scanTerms(text: string): ProposedFinding[] {
   return found;
 }
 
+const CLEAR_REQUEST = /\b(need|needs|want|wants|must|should|would like|has to|have to|able to|please|make sure)\b|\b(can|could|would) (you|we)\b/i;
+const LEAD_IN = /^(?:(?:please|also|and|so|then)[,\s]+)*(?:(?:can|could|would) (?:you|we) (?:please |also )*)?(?:(?:we|i|it|they|you)\s+(?:also\s+)?(?:need|needs|want|wants|would like|must|should|has to|have to)\s+(?:to\s+)?(?:be able to\s+)?)?/i;
+
+/** Sentences that ask for something no rule recognised. They are quoted whole, so a request is never dropped silently. */
+export function unknownRequests(text: string, quotes: string[]) {
+  return splitSentences(text)
+    .filter((s) => CLEAR_REQUEST.test(s) && readDecision(s, s.length, s.length) !== "excluded" && !quotes.some((q) => s.includes(q) || q.includes(s)))
+    .map((quote) => {
+      const words = (quote.replace(LEAD_IN, "") || quote).replace(/[.!?]+$/, "").split(/\s+/);
+      const title = words.slice(0, 8).join(" ").replace(/[,;:]$/, "");
+      return { quote, title: `${title[0].toUpperCase()}${title.slice(1)}${words.length > 8 ? "..." : ""}` };
+    });
+}
+
 /** Decisions every project needs. Adds the ones no finding mentions, so a gap is never missed silently. */
 export function withCoreGaps(findings: ProposedFinding[], detail: string): ProposedFinding[] {
   const all = [...findings];
@@ -161,6 +176,14 @@ export function basicScan(text: string): Extraction {
 
   for (const t of findVagueTerms(text))
     findings.push({ decision: "ambiguous", topic: t.topic, category: t.category, title: `"${t.match}" is not defined`, detail: t.why, evidenceQuote: t.match, conflictQuote: null, impact: t.impact, whyItMatters: null, ifUnresolved: null, question: t.ask });
+
+  // "Live this Friday" and "no rush" cannot both be the plan.
+  const relaxed = splitSentences(text).find((s) => NO_RUSH.test(s));
+  const date = findings.find((f) => f.topic === "deadline" && f.evidenceQuote !== relaxed);
+  if (relaxed && date) Object.assign(date, { decision: "conflicting", conflictQuote: relaxed, impact: "high", detail: "The request gives a date in one place and says there is no hurry in another.", question: "Is the date fixed, or can it move?" });
+
+  for (const { title, quote } of unknownRequests(text, findings.flatMap((f) => f.evidenceQuote ?? [])))
+    findings.push({ decision: "ambiguous", topic: "other", category: "other", title, detail: "The client asks for something here, but the basic scan does not know this feature.", evidenceQuote: quote, conflictQuote: null, impact: "medium", whyItMatters: null, ifUnresolved: null, question: `Could you tell me a little more about this: "${quote}"` });
 
   const has = (topic: Topic) => findings.some((f) => f.topic === topic);
   const requires = (topic: Topic) => findings.some((f) => f.topic === topic && f.decision === "required");

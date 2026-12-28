@@ -1,5 +1,5 @@
 import { clientQuote, findOffsets } from "./evidence";
-import { onlyInAiOrder, readDecision, splitClauses, splitSentences } from "./language";
+import { isRequest, onlyInAiOrder, readDecision, splitClauses, splitSentences } from "./language";
 import { suggestCriteria } from "./suggest";
 import { TOPICS } from "./topics";
 import {
@@ -44,6 +44,14 @@ function checkContext(item: ProposedFinding, quote: string, text: string): { dec
   return keep;
 }
 
+/** The model sometimes names a point correctly but misquotes it. If the client asks for exactly that, their own clause is the evidence. */
+function findClause(title: string, text: string): string {
+  const name = title.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+  if (name.length < 3) return "";
+  const words = new RegExp(`(?<![\\p{L}\\p{N}])${name}(?![\\p{L}\\p{N}])`, "iu");
+  return splitSentences(text).filter(isRequest).flatMap(splitClauses).map((c) => c.trim()).find((c) => words.test(c)) ?? "";
+}
+
 /** Splits proposals into findings with verified quotes and titles whose quote is not in the request. */
 export function verifyEvidence(proposed: Extraction["findings"], requestText: string, mode: Review["mode"]) {
   const findings: Finding[] = [];
@@ -59,7 +67,7 @@ export function verifyEvidence(proposed: Extraction["findings"], requestText: st
     let caution: string | null = null;
 
     if (decision !== "unanswered") {
-      quote = clientQuote(requestText, item.evidenceQuote?.trim() ?? "") ?? "";
+      quote = clientQuote(requestText, item.evidenceQuote?.trim() ?? "") || findClause(item.title, requestText);
       offsets = findOffsets(requestText, quote);
       if (!offsets.length || onlyInAiOrder(requestText, quote)) {
         needsReview.push(item.title);
@@ -97,6 +105,10 @@ export function verifyEvidence(proposed: Extraction["findings"], requestText: st
 /** The same thing both required and excluded is a contradiction, not two facts. */
 function mergeConflicts(findings: Finding[]): Finding[] {
   const dropped = new Set<Finding>();
+  // "Live this Friday" cannot be confirmed while the same words are part of a contradiction.
+  // Only for topics with one answer: a sentence can ask for two features and contradict just one of them.
+  for (const c of findings) if (c.decision === "conflicting" && TOPICS[c.topic].single)
+    for (const f of findings) if (f.status === "confirmed" && f.topic === c.topic && [c.evidenceQuote!, c.conflictQuote!].some((q) => q.includes(f.evidenceQuote!) || f.evidenceQuote!.includes(q))) dropped.add(f);
   const merged = findings.map((f): Finding => {
     if (f.decision !== "required") return f;
     const denial = findings.find((o) => o.decision === "excluded" && o.decisionKey === f.decisionKey);

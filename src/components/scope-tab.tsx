@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { CLASSIFICATION_LABELS, firstScope, nextBaseline } from "@/lib/compare";
 import { errorMessage } from "@/lib/errors";
+import { scopeText } from "@/lib/export";
+import { seal } from "@/lib/fingerprint";
 import { segment } from "@/lib/evidence";
 import { MARK } from "@/lib/highlight";
 import { changeMessage } from "@/lib/messages";
@@ -33,9 +35,9 @@ function FirstVersion({ project, update }: { project: Project; update: Update })
   const change = (id: string, part: Partial<ScopeItem>) => setItems(items.map((i) => (i.id === id ? { ...i, ...part } : i)));
   const filled = items.filter((i) => i.title.trim());
 
-  function save() {
-    const now = new Date().toISOString();
-    update((p) => ({ ...p, baselines: [{ version: 1, createdAt: now, note: "First agreed scope", items: filled }] }));
+  async function save() {
+    const first = await seal([], { version: 1, createdAt: new Date().toISOString(), note: "First agreed scope", items: filled });
+    update((p) => (p.baselines.length ? p : { ...p, baselines: [first] }));
     toast("Scope version 1 saved.");
   }
 
@@ -111,7 +113,9 @@ function CompareChanges({ project, current, update }: { project: Project; curren
     <>
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <section aria-labelledby="agreed-heading" className="card">
-          <CardHeader id="agreed-heading" title={`Agreed scope, version ${current.version}`} note={`Saved ${day(current.createdAt)}. This version cannot be edited.`} />
+          <CardHeader id="agreed-heading" title={`Agreed scope, version ${current.version}`} note={`Saved ${day(current.createdAt)}. This version cannot be edited.`}>
+            <CopyButton label="Copy for the client" text={scopeText(project.name, current)} />
+          </CardHeader>
           <ScopeList baseline={current} />
         </section>
         <section aria-labelledby="new-message-heading" className="card">
@@ -147,10 +151,10 @@ function Changes({ project, review, current, update }: { project: Project; revie
   const reply = review.reply ?? changeMessage(review.changes);
   const ranges = review.changes.flatMap((c) => c.offsets.map((start) => ({ id: c.id, tone: c.classification, start, end: start + c.evidenceQuote.length })));
 
-  function saveVersion() {
+  async function saveVersion() {
     if (!confirm(`Save version ${current.version + 1} with ${accepted.length} agreed change${accepted.length > 1 ? "s" : ""}? Do this only after the client agrees.`)) return;
-    const next = nextBaseline(current, review.changes, accepted.map((c) => `${CLASSIFICATION_LABELS[c.classification]}: ${c.requirement}`).join("; "), new Date().toISOString());
-    update((p) => ({ ...p, baselines: [...p.baselines, next], changeReviews: p.changeReviews.map((r) => (r.id === review.id ? { ...r, resultVersion: next.version } : r)) }));
+    const next = await seal(project.baselines, nextBaseline(current, review.changes, accepted.map((c) => `${CLASSIFICATION_LABELS[c.classification]}: ${c.requirement}`).join("; "), new Date().toISOString()));
+    update((p) => (p.baselines.some((b) => b.version === next.version) ? p : { ...p, baselines: [...p.baselines, next], changeReviews: p.changeReviews.map((r) => (r.id === review.id ? { ...r, resultVersion: next.version } : r)) }));
     toast(`Scope version ${next.version} saved. Version ${current.version} is kept in the history.`);
   }
 
@@ -195,7 +199,7 @@ function Changes({ project, review, current, update }: { project: Project; revie
             : (
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <button type="button" className="btn" disabled={!accepted.length} onClick={saveVersion}>Save as version {current.version + 1}</button>
-              {waiting && <button type="button" className="btn" onClick={() => edit((r) => ({ ...r, declined: true }))}>Keep version {current.version} as it is</button>}
+              {waiting && <button type="button" className="btn" onClick={() => edit((r) => ({ ...r, declined: true, declinedAt: new Date().toISOString() }))}>Keep version {current.version} as it is</button>}
               {review.declined && <p className="text-sm">You kept version {current.version}. <button type="button" className="link min-h-0" onClick={() => edit((r) => ({ ...r, declined: false }))}>Undo</button></p>}
             </div>
           ))}

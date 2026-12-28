@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { segment } from "@/lib/evidence";
 import { MARK, rangesOf, TONE_ORDER } from "@/lib/highlight";
-import { CATEGORY_LABELS, DECISION_LABELS, type Category, type Finding, type Status } from "@/lib/types";
+import { REQUIREMENT_TYPES, typeOf, type RequirementType } from "@/lib/topics";
+import { CATEGORY_LABELS, DECISION_LABELS, type Finding, type Status } from "@/lib/types";
 
 export const STATUS: Record<Status, { label: string; icon: string; short: string; text: string; bar: string }> = {
   confirmed: { label: "Confirmed", icon: "✓", short: "Clear requirements", text: "text-confirmed", bar: "border-l-confirmed" },
@@ -64,7 +65,7 @@ function Detail({ finding: f }: { finding: Finding }) {
   return (
     <div id="finding-detail" aria-live="polite" className="mt-6 border-t border-line pt-5">
       <p className="text-sm text-soft">
-        <span className={`font-medium ${style.text}`}>{DECISION_LABELS[f.decision]}</span>, {CATEGORY_LABELS[f.category].toLowerCase()}
+        <span className={`font-medium ${style.text}`}>{DECISION_LABELS[f.decision]}</span>, {REQUIREMENT_TYPES[typeOf(f.topic)].toLowerCase()}, {CATEGORY_LABELS[f.category].toLowerCase()}
         {f.status !== "confirmed" && `, ${f.impact} impact`}
       </p>
       <h3 className="mt-0.5 text-xl font-semibold">{f.title}</h3>
@@ -87,8 +88,7 @@ function Detail({ finding: f }: { finding: Finding }) {
 
 function FindingList({ findings, activeId, onSelect }: { findings: Finding[]; activeId: string | null; onSelect: (id: string) => void }) {
   const [status, setStatus] = useState<Status | "all">("all");
-  const [category, setCategory] = useState<Category | "all">("all");
-  const categories = [...new Set(findings.map((f) => f.category))];
+  const [type, setType] = useState<RequirementType | "all">("all");
 
   return (
     <section aria-labelledby="findings-heading" className="card">
@@ -103,16 +103,16 @@ function FindingList({ findings, activeId, onSelect }: { findings: Finding[]; ac
           </select>
         </label>
         <label className="font-medium">
-          Category
-          <select className="btn mt-1 w-full" value={category} onChange={(e) => setCategory(e.target.value as Category | "all")}>
+          Type
+          <select className="btn mt-1 w-full" value={type} onChange={(e) => setType(e.target.value as RequirementType | "all")}>
             <option value="all">All</option>
-            {categories.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
+            {(Object.keys(REQUIREMENT_TYPES) as RequirementType[]).map((t) => <option key={t} value={t}>{REQUIREMENT_TYPES[t]} ({findings.filter((f) => typeOf(f.topic) === t).length})</option>)}
           </select>
         </label>
       </div>
 
       {STATUSES.filter((s) => status === "all" || s === status).map((s) => {
-        const items = findings.filter((f) => f.status === s && (category === "all" || f.category === category));
+        const items = findings.filter((f) => f.status === s && (type === "all" || typeOf(f.topic) === type));
         return (
           <div key={s} className="mt-5">
             <h3 className={`font-semibold ${STATUS[s].text}`}><span aria-hidden>{STATUS[s].icon}</span> {STATUS[s].label} ({items.length})</h3>
@@ -127,7 +127,7 @@ function FindingList({ findings, activeId, onSelect }: { findings: Finding[]; ac
                     className={`flex min-h-11 w-full cursor-pointer flex-wrap items-center justify-between gap-x-4 rounded-lg border border-l-4 px-3 py-2 text-left transition-colors ${STATUS[s].bar} ${activeId === f.id ? "border-pen bg-tint" : "border-line hover:bg-tint"}`}
                   >
                     <span className="font-medium">{f.title}</span>
-                    <span className="text-sm text-soft">{DECISION_LABELS[f.decision]}</span>
+                    <span className="text-sm text-soft">{REQUIREMENT_TYPES[typeOf(f.topic)]} · {DECISION_LABELS[f.decision]}</span>
                   </button>
                 </li>
               ))}

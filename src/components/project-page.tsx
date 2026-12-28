@@ -9,6 +9,7 @@ import { listProjects, loadProject, saveProject } from "@/lib/storage";
 import type { Project } from "@/lib/types";
 import { confirmDelete } from "./project-list";
 import { ProjectView, TABS, type Tab } from "./project-view";
+import { Report } from "./report";
 import { Shell } from "./shell";
 import { TabList, toast } from "./ui";
 import { useAnalysis } from "./use-analysis";
@@ -84,7 +85,7 @@ export function ProjectPage() {
           error={error} onRegenerate={regenerate} onDelete={() => { if (confirmDelete(project)) router.push("/app"); }}
         />
       </Shell>
-      <pre className="hidden font-sans whitespace-pre-wrap print:block">{fullText(project)}</pre>
+      <Report text={fullText(project)} />
     </>
   );
 }

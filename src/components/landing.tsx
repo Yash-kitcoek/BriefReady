@@ -149,7 +149,7 @@ const STEPS = [
   },
   {
     name: "Protect the scope",
-    text: "Save what you agreed as a version that never changes. Paste each new client message to see what is new, changed or already covered.",
+    text: "Save what you agreed as a version with its own fingerprint, so a later edit shows. Paste each new client message to see what is new, changed or already covered.",
     visual: (
       <div className={SHEET}>
         <p className="text-sm text-soft">Two weeks later, the client writes</p>

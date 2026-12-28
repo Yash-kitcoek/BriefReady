@@ -2,14 +2,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { basicCompare, firstScope, nextBaseline, scopeFromFindings, verifyChanges } from "@/lib/compare";
 import { calculateEstimate, changeImpact, EMPTY_ESTIMATE, excludedFromEstimate } from "@/lib/estimate";
-import { fullText, proposalText } from "@/lib/export";
+import { fullText, proposalText, scopeText } from "@/lib/export";
+import { fingerprints, matchPrint, seal, shortPrint } from "@/lib/fingerprint";
+import { history, historyText } from "@/lib/history";
 import { changeMessage, clarificationMessage, confirmedTitles } from "@/lib/messages";
 import { basicScan } from "@/lib/basic-scan";
 import { buildReview } from "@/lib/review";
 import { createProject, EXAMPLE_CHANGE, EXAMPLES, exampleProject, isEdited, withNewReview } from "@/lib/project";
 import { readiness } from "@/lib/readiness";
 import { createResponseCode, createShare, openShare, readResponseCode } from "@/lib/share";
-import { ago, projectKind, projectStatus, waitingChanges } from "@/lib/status";
+import { ago, agreedDate, projectKind, projectStatus, waitingChanges } from "@/lib/status";
 import { deleteProject, listProjects, loadProject, loadSettings, parseProjectFile, saveProject, saveSettings } from "@/lib/storage";
 import type { Baseline, ChangeReview, Comparison, Project, ScopeItem } from "@/lib/types";
 
@@ -318,5 +320,80 @@ describe("dashboard", () => {
     const now = Date.parse("2027-01-31T12:00:00Z");
     expect(["2027-01-31T11:59:50Z", "2027-01-31T11:30:00Z", "2027-01-31T09:00:00Z", "2027-01-30T12:00:00Z", "2027-01-29T12:00:00Z", "2027-01-10T12:00:00Z", "2026-11-01T12:00:00Z"].map((t) => ago(t, now)))
       .toEqual(["just now", "30 minutes ago", "3 hours ago", "yesterday", "2 days ago", "3 weeks ago", "3 months ago"]);
+  });
+});
+
+describe("version fingerprints", () => {
+  const v = (version: number, title: string): Baseline => ({ version, createdAt: `2027-01-0${version}`, note: "n", items: [{ id: "a", title, topic: "features", kind: "included" }] });
+  const three = [v(1, "Blog"), v(2, "Blog and shop"), v(3, "Shop")];
+  it("change when that version or an earlier one changes, and only then", async () => {
+    const before = await fingerprints(three);
+    expect(new Set(before).size).toBe(3);
+    expect(before.every((p) => /^[0-9a-f]{64}$/.test(p))).toBe(true);
+    expect(await fingerprints(structuredClone(three))).toEqual(before);
+    const after = await fingerprints([three[0], v(2, "Blog and app"), three[2]]);
+    expect(after.map((p, i) => p === before[i])).toEqual([true, false, false]);
+    for (const change of [{ kind: "excluded" as const }, { topic: "payments" as const }]) {
+      const items = [{ ...three[0].items[0], ...change }];
+      expect((await fingerprints([{ ...three[0], items }]))[0]).not.toBe(before[0]);
+    }
+  });
+  it("stay the same after saving and loading, and show an edited project file", async () => {
+    const first = await seal([], { version: 1, createdAt: "2027-01-01", note: "", items: [{ kind: "included", topic: "other", title: " Logo ", id: "x" }] });
+    const p = parseProjectFile(JSON.stringify({ ...exampleProject(), baselines: [first, await seal([first], v(2, "Logo"))] }))!;
+    expect(await fingerprints(p.baselines)).toEqual(p.baselines.map((b) => b.fingerprint));
+    p.baselines[0].items[0].title = "Logo and website";
+    expect((await fingerprints(p.baselines)).map((f, i) => f === p.baselines[i].fingerprint)).toEqual([false, false]);
+  });
+  it("can be found in an old message", async () => {
+    const prints = await fingerprints(three);
+    const [one] = await Promise.all([seal([], three[0])]);
+    expect(matchPrint(scopeText("Shop", one), prints)).toBe(0);
+    expect(matchPrint(`Hi, you sent ${shortPrint(prints[2]).toUpperCase()} last week`, prints)).toBe(2);
+    expect(matchPrint(prints[1], prints)).toBe(1);
+    expect(matchPrint("0000 1111 2222 3333", prints)).toBe("none");
+    expect(matchPrint("Call me on 98765 43210", prints)).toBe("no fingerprint");
+  });
+});
+
+describe("history", () => {
+  const review: ChangeReview = { mode: "ai", changes: compare("Please add an admin dashboard."), needsReview: [], id: "r", createdAt: "2027-01-05T10:00:00Z", baselineVersion: 1, message: "Please add an\nadmin dashboard.", reply: null, resultVersion: null, declined: true, declinedAt: "2027-01-06T10:00:00Z", hours: {} };
+  const p: Project = {
+    ...exampleProject(), createdAt: "2027-01-01T10:00:00Z",
+    shares: [{ id: "s", hash: "h", createdAt: "2027-01-02T10:00:00Z", expiresAt: "2027-01-16T10:00:00Z" }],
+    responses: [{ hash: "h", decision: "approved", name: "Asha", comment: "Looks good", respondedAt: "2027-01-03T10:00:00Z" }],
+    baselines: [{ version: 1, createdAt: "2027-01-04T10:00:00Z", note: "First agreed scope", items: SCOPE, fingerprint: "ab".repeat(32) }],
+    changeReviews: [review],
+  };
+  it("lists everything in order, with who did it", () => {
+    expect(history(p).map((e) => [e.title, e.who.split(" (")[0]])).toEqual([
+      ["Request received and analysed", "Client"], ["Brief shared with the client", "You"], ["Client approved the brief", "Asha"],
+      ["Scope version 1 saved", "You"], ["New message compared with the scope", "Client"], ["Changes turned down, version 1 kept", "You"],
+    ]);
+    const text = historyText(p);
+    expect(text).toContain("## 2027-01-04 10:00 UTC: Scope version 1 saved");
+    expect(text).toContain("- Fingerprint: abab abab abab abab");
+    expect(text).toContain("name typed by the client");
+    expect(text).toContain("- By: Freelancer");
+    expect(text).not.toContain("By: You");
+    expect(text).toContain("- “Please add an admin dashboard.”");
+    expect(fullText(p)).toContain(text);
+  });
+  it("copes with projects saved before dates were recorded", () => {
+    const old = parseProjectFile(JSON.stringify({ ...p, createdAt: undefined }))!;
+    expect(history(old)[0]).toMatchObject({ at: null, title: "Request received and analysed" });
+    expect(historyText(old)).toContain("Date not recorded");
+  });
+  it("shows the client's date and where the brief is", () => {
+    expect(agreedDate(p)).toBe("1 June 2027");
+    expect(agreedDate({ ...p, baselines: [] })).toBeNull();
+    expect(agreedDate(bakery())).toBe("15 March 2027");
+    expect(proposalText({ ...p, estimate: { ...p.estimate, rate: 1 } }, review)).toMatch(/agreed date is 1 June 2027[^]*fingerprint abab abab abab abab/);
+    const share = { id: "s", hash: "h", createdAt: "", expiresAt: "9999" };
+    const status = (part: Partial<Project>) => projectStatus({ ...exampleProject(), shares: [share], ...part }).label;
+    expect(status({})).toBe("With the client");
+    expect(status({ shares: [{ ...share, expiresAt: "2020" }] })).toBe("In progress");
+    expect(status({ responses: p.responses })).toBe("Approved by client");
+    expect(status({ responses: [...p.responses, { ...p.responses[0], decision: "changes" }] })).toBe("Changes requested");
   });
 });

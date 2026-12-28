@@ -135,7 +135,7 @@ test("client reviews the shared brief and the answer is recorded", async ({ page
   await page.getByLabel("Response code").fill(code);
   await page.getByRole("button", { name: "Record response" }).click();
   await expect(page.getByText("Changes requested by Asha")).toBeVisible();
-  await expect(page.getByText("Add opening hours")).toBeVisible();
+  await expect(page.getByText("Add opening hours", { exact: true })).toBeVisible();
 });
 
 test("scoping tools: settle points, confirm assumptions, price a change", async ({ page, context }) => {
@@ -297,7 +297,7 @@ for (const [name, width, height] of [["small phone", 320, 640], ["tablet", 768, 
       await noSidewaysScroll(page);
     }
     await page.getByRole("link", { name: "Open the example project" }).click();
-    for (const t of ["Overview", "Evidence", "Brief", "Client", "Scope changes", "Estimate"]) {
+    for (const t of ["Overview", "Evidence", "Brief", "Client", "Scope changes", "Estimate", "History"]) {
       await tab(page, t);
       await noSidewaysScroll(page);
     }
@@ -371,6 +371,58 @@ test("dashboard, saved scopes, notifications and settings work together", async 
 
   await page.goto("/app/project?id=gone");
   await expect(page.getByRole("heading", { name: "This project is not in this browser" })).toBeVisible();
+});
+
+test("history, version fingerprints and the status filter", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/app/project?id=example");
+  await tab(page, "Scope changes");
+  await page.getByRole("button", { name: "Save as version 1" }).click();
+  await page.getByRole("button", { name: "Copy for the client" }).click();
+  const sent = await page.evaluate(() => navigator.clipboard.readText());
+  expect(sent).toMatch(/Fingerprint: ([0-9a-f]{4} ){3}[0-9a-f]{4}/);
+
+  await tab(page, "History");
+  await expect(page.getByRole("region", { name: "Project history" }).getByRole("heading", { level: 3 })).toHaveText(["Request received and analysed", "Scope version 1 saved"]);
+  const prints = page.getByRole("region", { name: "Version fingerprints" });
+  await expect(prints).toContainText("Unchanged since it was saved");
+  await page.getByLabel("Check a fingerprint").fill(sent);
+  await expect(prints.getByRole("status")).toContainText("This is version 1");
+  await page.getByLabel("Check a fingerprint").fill("0000 1111 2222 3333");
+  await expect(prints.getByRole("status")).toContainText("matches no version");
+  await noSidewaysScroll(page);
+
+  // The printed report has the same record and none of the app around it
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByText("BriefReady project report")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /UTC: Scope version 1 saved/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "History" })).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+
+  // Editing the saved copy behind the app's back shows up
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.startsWith("briefready:project:"))!;
+    const project = JSON.parse(localStorage.getItem(key)!);
+    project.baselines[0].items[0].title = "Website and online shop";
+    localStorage.setItem(key, JSON.stringify(project));
+  });
+  await page.reload();
+  await expect(prints).toContainText("Changed after it was saved");
+
+  // A second project with another status brings up the filter
+  await page.goto("/app/new");
+  await page.getByRole("button", { name: "Bakery orders" }).click();
+  await page.getByRole("button", { name: "Analyse request" }).click();
+  await expect(page.getByRole("heading", { name: "Scope clarity" })).toBeVisible({ timeout: 100_000 });
+  await page.getByRole("link", { name: "Back to dashboard" }).click();
+  const rows = page.getByRole("link", { name: /^View details/ });
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByText("Client’s date: 15 March 2027")).toBeVisible();
+  await page.getByRole("button", { name: "Scope agreed (1)" }).click();
+  await expect(rows).toHaveCount(1);
+  await page.getByRole("button", { name: "All (2)" }).click();
+  await expect(rows).toHaveCount(2);
+  await noSidewaysScroll(page);
 });
 
 test("the home page explains the app and Get started leads to it", async ({ page }) => {

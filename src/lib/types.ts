@@ -136,6 +136,8 @@ const BaselineSchema = z.object({
   createdAt: z.string(),
   note: z.string(),
   items: z.array(ScopeItemSchema),
+  /** Missing on versions saved before fingerprints existed. */
+  fingerprint: z.string().optional(),
 });
 const ChangeReviewSchema = CompareResponseSchema.extend({
   id: z.string(),
@@ -150,6 +152,7 @@ const ChangeReviewSchema = CompareResponseSchema.extend({
   hours: z.record(z.string(), z.number().min(0)).default({}),
   /** The freelancer decided to leave the agreed scope as it is. */
   declined: z.boolean().default(false),
+  declinedAt: z.string().optional(),
 });
 
 export const Tone = z.enum(["professional", "friendly", "concise"]);
@@ -180,6 +183,7 @@ export const ProjectSchema = z.object({
   id: z.string().regex(/^[\w-]{1,64}$/),
   name: z.string(),
   isExample: z.boolean(),
+  createdAt: z.string().optional(),
   updatedAt: z.string(),
   originalRequest: z.string(),
   template: TemplateSchema.optional(),

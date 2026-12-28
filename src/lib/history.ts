@@ -1,0 +1,33 @@
+import { CLASSIFICATION_LABELS, KIND_NOTE } from "./compare";
+import { shortPrint } from "./fingerprint";
+import type { Project } from "./types";
+
+export type Entry = { at: string | null; title: string; who: string; lines: string[] };
+
+/** Everything the project has recorded, oldest first. Names of clients are as typed on the review page, not verified. */
+export function history(p: Project): Entry[] {
+  const count = (status: string) => p.review.findings.filter((f) => f.status === status).length;
+  const entries: Entry[] = [
+    {
+      at: p.createdAt ?? null, who: "Client", title: "Request received and analysed",
+      lines: [`“${p.originalRequest.length > 240 ? `${p.originalRequest.slice(0, 240)}...` : p.originalRequest}”`, `Latest analysis: ${count("confirmed")} confirmed, ${count("unclear")} unclear, ${count("missing")} missing. ${p.review.mode === "ai" ? "Read by AI, checked by code." : "Basic keyword scan, not AI."}`],
+    },
+    ...p.shares.map((s): Entry => ({ at: s.createdAt, who: "You", title: "Brief shared with the client", lines: [`The link works until ${s.expiresAt.slice(0, 10)}.`] })),
+    ...p.responses.map((r): Entry => ({ at: r.respondedAt, who: `${r.name} (name typed by the client)`, title: r.decision === "approved" ? "Client approved the brief" : "Client asked for changes", lines: r.comment ? [`“${r.comment}”`] : [] })),
+    ...p.baselines.map((b): Entry => ({
+      at: b.createdAt, who: "You", title: `Scope version ${b.version} saved`,
+      lines: [b.note, ...b.items.map((i) => `${i.title}${KIND_NOTE[i.kind]}`), b.fingerprint ? `Fingerprint: ${shortPrint(b.fingerprint)}` : ""].filter(Boolean),
+    })),
+    ...p.changeReviews.map((r): Entry => ({
+      at: r.createdAt, who: "Client", title: "New message compared with the scope",
+      lines: [`“${r.message}”`, ...r.changes.map((c) => `${CLASSIFICATION_LABELS[c.classification]}: ${c.requirement}`), r.resultVersion ? `Agreed changes became version ${r.resultVersion}.` : r.declined ? "" : "No decision recorded yet."].filter(Boolean),
+    })),
+    ...p.changeReviews.flatMap((r): Entry[] => (r.declined && r.declinedAt ? [{ at: r.declinedAt, who: "You", title: `Changes turned down, version ${r.baselineVersion} kept`, lines: [] }] : [])),
+  ];
+  return entries.sort((a, b) => (a.at ?? "").localeCompare(b.at ?? ""));
+}
+
+// The text is also read by the client, so "You" would be wrong there.
+const time = (iso: string | null) => (iso ? `${iso.slice(0, 16).replace("T", " ")} UTC` : "Date not recorded");
+export const historyText = (p: Project) =>
+  `# History\n\n${history(p).map((e) => `## ${time(e.at)}: ${e.title}\n- By: ${e.who === "You" ? "Freelancer" : e.who}${e.lines.map((l) => `\n- ${l.replace(/\s*\n\s*/g, " ")}`).join("")}`).join("\n\n")}`;

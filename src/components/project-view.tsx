@@ -11,6 +11,7 @@ import { BoundariesEditor } from "./boundaries";
 import { BriefEditor, ChecklistEditor } from "./draft";
 import { EstimateTab } from "./estimate-tab";
 import { Evidence } from "./findings";
+import { HistoryTab } from "./history-tab";
 import { Icon } from "./icons";
 import { Overview } from "./overview";
 import { download, downloadProject } from "./project-list";
@@ -24,6 +25,7 @@ export const TABS = [
   { key: "client", label: "Client" },
   { key: "scope", label: "Scope changes" },
   { key: "estimate", label: "Estimate" },
+  { key: "history", label: "History" },
 ] as const;
 export type Tab = (typeof TABS)[number]["key"];
 
@@ -103,6 +105,7 @@ export function ProjectView({ project, update, tab, onTab: setTab, heading, save
         {tab === "client" && <ClientTab project={project} update={update} />}
         {tab === "scope" && <ScopeTab project={project} update={update} />}
         {tab === "estimate" && <EstimateTab project={project} update={update} />}
+        {tab === "history" && <HistoryTab project={project} />}
       </TabPanel>
     </div>
   );

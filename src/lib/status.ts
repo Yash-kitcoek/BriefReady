@@ -1,3 +1,4 @@
+import { DATE_PATTERN } from "./basic-scan";
 import { readiness } from "./readiness";
 import type { Template } from "./templates";
 import type { Project } from "./types";
@@ -9,9 +10,20 @@ export function waitingChanges(project: Project) {
   return latest.changes.filter((c) => ["new", "modified", "removed"].includes(c.classification));
 }
 
+/** The date the client gave, from the agreed scope or, before that, from the request. */
+export function agreedDate({ baselines, review }: Pick<Project, "baselines" | "review">): string | null {
+  const scope = baselines.at(-1);
+  const text = scope ? scope.items.find((i) => i.topic === "deadline" && i.kind === "included")?.title : review.findings.find((f) => f.topic === "deadline" && f.decision === "required")?.evidenceQuote;
+  return text ? (text.match(DATE_PATTERN)?.[0] ?? text) : null;
+}
+
 export function projectStatus(project: Project): { label: string; tone: "confirmed" | "unclear" | "open" } {
   if (waitingChanges(project).length) return { label: "Change waiting", tone: "unclear" };
   if (project.baselines.length) return { label: "Scope agreed", tone: "confirmed" };
+  const share = project.shares.at(-1);
+  const answer = share && project.responses.findLast((r) => r.hash === share.hash);
+  if (answer) return answer.decision === "approved" ? { label: "Approved by client", tone: "confirmed" } : { label: "Changes requested", tone: "unclear" };
+  if (share && share.expiresAt > new Date().toISOString()) return { label: "With the client", tone: "open" };
   return readiness(project).label === "Ready to quote" ? { label: "Ready to quote", tone: "confirmed" } : { label: "In progress", tone: "open" };
 }
 

@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { ChangeEvent, ReactNode } from "react";
-import { ago, projectKind, projectStatus, waitingChanges } from "@/lib/status";
+import { useState, type ChangeEvent, type ReactNode } from "react";
+import { ago, agreedDate, projectKind, projectStatus, waitingChanges } from "@/lib/status";
 import { deleteProject, parseProjectFile, saveProject } from "@/lib/storage";
 import type { Template } from "@/lib/templates";
 import type { Project } from "@/lib/types";
@@ -56,12 +56,13 @@ export function ImportButton() {
 function Row({ project: p }: { project: Project }) {
   const status = projectStatus(p);
   const kind = projectKind(p);
+  const date = agreedDate(p);
   return (
     <li className="card flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:p-5">
       <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-xl bg-tint text-pen"><Icon name={kind ? KIND_ICON[kind] : "file"} className="size-6" /></span>
       <div className="min-w-0 flex-1 basis-52">
         <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold wrap-anywhere">{p.name}<span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${TONE[status.tone]}`}>{status.label}</span></h2>
-        <p className="text-sm text-soft">Last updated: {ago(p.updatedAt)}</p>
+        <p className="text-sm text-soft">Last updated: {ago(p.updatedAt)}{date && <> · Client’s date: {date}</>}</p>
       </div>
       <div className="flex gap-2">
         <Link href={urlOf(p)} aria-label={`View details: ${p.name}`} className="btn">View details <Icon name="arrow" className="size-4" /></Link>
@@ -107,6 +108,10 @@ const NewProject = () => <Link href="/app/new" className="btn btn-primary"><Icon
 
 export function Dashboard() {
   const projects = useSaved()?.projects;
+  const [wanted, setWanted] = useState("All");
+  const statuses = Map.groupBy(projects ?? [], (p) => projectStatus(p).label);
+  // The last project with the chosen status may have moved on.
+  const filter = statuses.has(wanted) ? wanted : "All";
   return (
     <Shell>
       <PageTitle title="My project scopes" note="Keep track of all your projects and agreements."><ImportButton /><NewProject /></PageTitle>
@@ -115,7 +120,14 @@ export function Dashboard() {
           <NewProject /><Link href="/app/project?id=example" className="btn">Open the example project</Link>
         </Empty>
       )}
-      {projects && projects.length > 0 && <ul className="mt-6 space-y-3">{projects.map((p) => <Row key={p.id} project={p} />)}</ul>}
+      {projects && statuses.size > 1 && (
+        <div role="group" aria-label="Filter by status" className="mt-6 flex flex-wrap gap-2">
+          {[["All", projects] as const, ...statuses].map(([label, list]) => (
+            <button key={label} type="button" aria-pressed={filter === label} onClick={() => setWanted(label)} className={`btn rounded-full ${filter === label ? "border-pen bg-tint text-pen" : ""}`}>{label} ({list.length})</button>
+          ))}
+        </div>
+      )}
+      {projects && projects.length > 0 && <ul className="mt-6 space-y-3">{(statuses.get(filter) ?? projects).map((p) => <Row key={p.id} project={p} />)}</ul>}
       {projects && <CreepBanner projects={projects} />}
       <p className="mt-6 text-sm text-soft">Projects are saved in this browser only. Clearing site data removes them.</p>
     </Shell>

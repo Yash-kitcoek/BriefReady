@@ -2,6 +2,7 @@
 
 import { changeImpact, money } from "@/lib/estimate";
 import { proposalText } from "@/lib/export";
+import { agreedDate } from "@/lib/status";
 import type { ChangeReview, Estimate, Project } from "@/lib/types";
 import type { Update } from "./client-tab";
 import { CopyButton } from "./copy-button";
@@ -15,6 +16,7 @@ export function Impact({ project, review, onHours, update }: { project: Project;
   if (!extra.length) return null;
   const saved = review.resultVersion !== null;
   const set = (change: Partial<Estimate>) => update((p) => ({ ...p, estimate: { ...p.estimate, ...change } }));
+  const date = agreedDate(project);
   const priced = hours > 0 && estimate.rate > 0;
 
   return (
@@ -42,9 +44,11 @@ export function Impact({ project, review, onHours, update }: { project: Project;
             <dt>Scope</dt><dd className="text-right">{extra.length} extra {extra.length === 1 ? "request" : "requests"}</dd>
             <dt>Extra effort</dt><dd className="text-right">{Number((hours + bufferHours).toFixed(2))} h</dd>
             <dt>Extra time</dt><dd data-testid="extra-days" className="text-right">{!hours ? "Add your hours" : days === null ? "Add hours per day" : `About ${days} working ${days === 1 ? "day" : "days"}`}</dd>
+            {date && <><dt>Agreed date</dt><dd className="text-right">{date}</dd></>}
             <dt>Extra cost</dt><dd data-testid="extra-cost" className="text-right font-semibold">{!hours ? "Add your hours" : !estimate.rate ? "Add your hourly rate" : money(total, estimate.currency)}</dd>
             <dt>Approval</dt><dd className={`text-right font-medium ${saved ? "text-confirmed" : "text-unclear"}`}>{saved ? `✓ Saved as version ${review.resultVersion}` : "? Pending"}</dd>
           </dl>
+          {date && days ? <p className="mt-3 text-sm">The agreed date does not move by itself. Check that {days} more working {days === 1 ? "day" : "days"} still fit before {date}.</p> : null}
           {hours > 0 && unestimated.length > 0 && <p className="mt-3 text-sm text-unclear">{unestimated.length} of {extra.length} requests have no hours yet.</p>}
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <CopyButton label="Copy change proposal" text={proposalText(project, review)} disabled={!priced} />

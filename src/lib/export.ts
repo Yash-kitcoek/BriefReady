@@ -1,7 +1,10 @@
-import { CLASSIFICATION_LABELS } from "./compare";
+import { CLASSIFICATION_LABELS, KIND_NOTE } from "./compare";
 import { calculateEstimate, changeImpact, excludedFromEstimate, money } from "./estimate";
+import { shortPrint } from "./fingerprint";
+import { historyText } from "./history";
 import { scoreScope } from "./score";
-import { BOUNDARY_LABELS, type Boundary, type BriefSection, type ChangeReview, type ChecklistItem, type ClientQuestion, type Project } from "./types";
+import { agreedDate } from "./status";
+import { BOUNDARY_LABELS, type Baseline, type Boundary, type BriefSection, type ChangeReview, type ChecklistItem, type ClientQuestion, type Project } from "./types";
 
 export const sectionText = (s: BriefSection) =>
   `## ${s.label}\n${s.fields.filter((f) => f.value.trim()).map((f) => `- ${f.value.trim()}`).join("\n")}`;
@@ -42,8 +45,16 @@ export function estimateText({ draft, estimate, review }: Project) {
   ].filter(Boolean).join("\n\n");
 }
 
+const itemLines = (b: Baseline) => b.items.map((i) => `- ${i.title}${KIND_NOTE[i.kind]}`).join("\n");
+/** For the client to keep. If anyone doubts later what was agreed, the fingerprint shows which version it was. */
+export const scopeText = (name: string, b: Baseline) =>
+  [`Agreed scope for ${name}, version ${b.version}, ${b.createdAt.slice(0, 10)}`, itemLines(b), b.fingerprint && `Fingerprint: ${shortPrint(b.fingerprint)}\nPlease keep this message. The fingerprint shows if this version is changed later.`].filter(Boolean).join("\n\n");
+
 /** What the client is asked to approve. The agreed scope stays as it is until they do. */
-export function proposalText({ name, estimate }: Project, review: ChangeReview) {
+export function proposalText(project: Project, review: ChangeReview) {
+  const { name, estimate, baselines } = project;
+  const agreed = baselines.find((b) => b.version === review.baselineVersion);
+  const date = agreedDate(project);
   const { extra, days, ...t } = changeImpact(review, estimate);
   const amount = (n: number) => money(n, estimate.currency);
   return [
@@ -55,9 +66,10 @@ export function proposalText({ name, estimate }: Project, review: ChangeReview) 
       `Extra cost: ${amount(t.total)}`,
       days !== null && `Extra time: about ${days} working day${days === 1 ? "" : "s"}`,
     ].filter(Boolean).join("\n"),
+    date && `The agreed date is ${date}. This extra work may move it, so let's confirm the date together.`,
     "This is an estimate, not a fixed price or a guaranteed date.",
-    `Version ${review.baselineVersion} of the scope stays as it is until you approve this change. Please reply to confirm, or tell me what to change.`,
-  ].join("\n\n");
+    `Version ${review.baselineVersion} of the scope${agreed?.fingerprint ? ` (fingerprint ${shortPrint(agreed.fingerprint)})` : ""} stays as it is until you approve this change. Please reply to confirm, or tell me what to change.`,
+  ].filter(Boolean).join("\n\n");
 }
 
 export function fullText(project: Project) {
@@ -73,7 +85,8 @@ export function fullText(project: Project) {
     checklistText(draft.checklist),
     `# Questions for the client\n\n${questionsText(draft.questions)}`,
     Object.values(estimate.hours).some(Boolean) && estimateText(project),
-    baselines.length && `# Agreed scope versions\n\n${baselines.map((b) => `## Version ${b.version}, ${b.createdAt.slice(0, 10)}\n${b.note ? `${b.note}\n` : ""}${b.items.map((i) => `- ${i.title}${i.kind === "included" ? "" : i.kind === "excluded" ? " (not included)" : " (undecided)"}`).join("\n")}`).join("\n\n")}`,
+    baselines.length && `# Agreed scope versions\n\n${baselines.map((b) => `## Version ${b.version}, ${b.createdAt.slice(0, 10)}\n${b.note ? `${b.note}\n` : ""}${itemLines(b)}`).join("\n\n")}`,
     changeReviews.length && `# Change requests\n\n${changeReviews.map((r) => `## ${r.createdAt.slice(0, 10)}, against version ${r.baselineVersion}\n${r.changes.map((c) => `- ${CLASSIFICATION_LABELS[c.classification]}: ${c.requirement} ("${c.evidenceQuote}")`).join("\n") || "- No changes found"}${changeImpact(r, estimate).hours ? `\n\n${proposalText(project, r)}` : ""}`).join("\n\n")}`,
+    historyText(project),
   ].filter(Boolean).join("\n\n") + "\n";
 }

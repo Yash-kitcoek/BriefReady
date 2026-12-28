@@ -28,4 +28,11 @@ export const TOPICS = {
 } satisfies Record<string, TopicInfo>;
 
 export type Topic = keyof typeof TOPICS;
+
+/** Functional: what it does. Non-functional: how it should look, run or perform. Terms: what surrounds the work. */
+export const REQUIREMENT_TYPES = { functional: "Functional", quality: "Non-functional", terms: "Project terms" };
+export type RequirementType = keyof typeof REQUIREMENT_TYPES;
+const QUALITY: Topic[] = ["design", "audience", "platform", "performance"];
+const TERMS: Topic[] = ["content", "budget", "deadline", "approval", "revisions", "maintenance", "other"];
+export const typeOf = (topic: Topic): RequirementType => (QUALITY.includes(topic) ? "quality" : TERMS.includes(topic) ? "terms" : "functional");
 export const TOPIC_KEYS = Object.keys(TOPICS) as [Topic, ...Topic[]];

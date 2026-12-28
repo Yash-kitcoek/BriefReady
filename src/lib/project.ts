@@ -52,12 +52,14 @@ const oldName = (originalRequest: string) => (originalRequest.split("\n").find((
 export const withProperName = (p: Project): Project => (p.name === oldName(p.originalRequest) ? { ...p, name: projectName(p.originalRequest, p.review) } : p);
 
 export function createProject({ originalRequest, review }: AnalyzeResponse, isExample = false, template?: Project["template"]): Project {
+  const now = new Date().toISOString();
   return {
     schema: 1,
     id: crypto.randomUUID(),
     name: isExample ? "Example: clothing shop" : projectName(originalRequest, review),
     isExample,
-    updatedAt: new Date().toISOString(),
+    createdAt: now,
+    updatedAt: now,
     originalRequest,
     template,
     review,

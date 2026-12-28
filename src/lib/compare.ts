@@ -1,4 +1,4 @@
-import { DATE_PATTERN, scanTerms } from "./basic-scan";
+import { DATE_PATTERN, scanTerms, unknownRequests } from "./basic-scan";
 import { clientQuote, findOffsets } from "./evidence";
 import { onlyInAiOrder, splitSentences } from "./language";
 import { TOPICS } from "./topics";
@@ -11,6 +11,9 @@ export const CLASSIFICATION_LABELS: Record<Classification, string> = {
   uncertain: "Needs your review",
   existing: "Already in scope",
 };
+
+/** Added after a scope item's title in lists. */
+export const KIND_NOTE: Record<ScopeItem["kind"], string> = { included: "", excluded: " (not included)", undecided: " (undecided)" };
 
 const words = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.filter((w) => !["a", "an", "the", "and", "page", "section", "online"].includes(w)) ?? [];
 
@@ -75,7 +78,7 @@ export function verifyChanges(proposed: Comparison, scope: ScopeItem[], message:
   return { mode, changes, needsReview };
 }
 
-const CHANGES_EXISTING = /\b(change|instead|rather than|replace|update|bigger|larger|more|extra|another|redesign|rename|move|switch)\b/i;
+const CHANGES_EXISTING = /\b(change|make|instead|rather than|replace|update|bigger|larger|more|extra|another|redesign|rename|move|switch)\b/i;
 
 /** Keyword comparison used when no AI provider is available. */
 export function basicCompare(message: string, scope: ScopeItem[]): Comparison {
@@ -113,6 +116,11 @@ export function basicCompare(message: string, scope: ScopeItem[]): Comparison {
       potentialImpact: same ? "None expected." : TOPICS.deadline.risk, action: same ? "No change needed." : "Check the date against the remaining work before you accept it.",
     });
   }
+  for (const { title, quote } of unknownRequests(message, changes.map((c) => c.evidenceQuote)))
+    changes.push({
+      requirement: title, topic: "other", scopeItemId: null, evidenceQuote: quote, classification: "uncertain", impact: "medium",
+      why: "The basic comparison found a request here but does not know this feature.", potentialImpact: TOPICS.other.risk, action: "Read the sentence and choose the right label.",
+    });
   return { changes };
 }
 
