@@ -12,7 +12,7 @@ const pages = [
   `<section class="split cover"><div><div class="logo">Brief<mark>Ready</mark></div><h1>From vague client requests to clear, agreed project scopes.</h1>
     <p class="lead"><b>Team Cipher</b><br>HackTheFuture Hackathon, Round 2: the build</p>
     <dl><dt>Live app</dt><dd>${link(LIVE)}</dd><dt>Code</dt><dd>${link(CODE)}</dd></dl><p class="note">Opens without an account or sign-in.</p></div>
-    ${shot("evidence", 246, 244, 966, 824, 610, "Client request with confirmed and unclear words highlighted, next to a list of findings")}</section>`,
+    ${shot("evidence", 246, 244, 966, 797, 610, "Client request with confirmed and unclear words highlighted, next to a list of findings")}</section>`,
 
   `<section><h2>The problem: quoting on a guess</h2>
     <blockquote>"Hi, I need a <mark>modern</mark> website for my small clothing business. It should look good on mobile and have a contact section. We <mark>may need online payments later</mark>. Can you finish it <mark>quickly</mark>?"</blockquote>
@@ -25,18 +25,24 @@ const pages = [
     <tr><td>A vague request is pasted in</td><td>Open app, paste a message or press an example, then <b>Analyse request</b></td></tr>
     <tr><td>Confirmed, unclear and missing kept apart</td><td><b>Overview</b> and <b>Evidence</b></td></tr>
     <tr><td>The original request quoted</td><td><b>Evidence</b>: the client's words are highlighted for each point</td></tr>
-    <tr><td>A draft brief and deliverables checklist</td><td><b>Brief</b></td></tr>
+    <tr><td>A draft brief and deliverables checklist</td><td><b>Brief</b>, with checks that say when each item is done</td></tr>
     <tr><td>Questions to put to the client</td><td><b>Client</b>: ordered questions and one ready message</td></tr>
     <tr><td>Edit the result and copy it</td><td>Every line can be edited. Copy one section, or <b>Copy all</b></td></tr></table>
     <p class="note">To try it in two minutes: open the live app, press <b>Open app</b>, choose <b>Clothing shop</b>, press <b>Analyse request</b>, then go down the menu on the left.</p></section>`,
 
-  split("Overview: what is settled, and what is not", `<p>The biggest gaps come first. Each one says what was seen, why it matters, what could go wrong and what to ask.</p>
-    <p>The score measures how clear the request is, and shows its full working. It does not predict whether the project will succeed.</p>`,
-    shot("overview", 246, 244, 966, 748, 700, "Scope clarity score of 41 out of 100 and the most important open decisions")),
+  split("Overview: is it clear enough to quote?", `<p>The score rates the client's message and shows its full working.</p>
+    <p><b>Ready to quote?</b> follows the freelancer's progress. Each point is ticked off once the client answers it, and the next step is always shown.</p>
+    <p>The biggest gaps come first, with why each one matters and what to ask.</p>`,
+    shot("overview", 246, 244, 966, 760, 700, "Scope clarity score, the Ready to quote panel and the first open decision")),
 
-  split("Brief: only what the client really said", `<p>Only confirmed points go into the draft, with the client's words beside them. Everything else says "To be confirmed".</p>
-    <p>Every line can be edited. Each section has its own copy button.</p><p>The checklist lists only items the client asked for, and nothing is ticked automatically.</p>`,
-    `<div class="stack">${shot("brief", 246, 244, 966, 514, 690, "Editable draft brief with confirmed lines and lines marked To be confirmed")}${shot("brief", 246, 1326, 966, 224, 690, "Deliverables checklist with a copy button")}</div>`),
+  split("Brief: what was said, and when it is done", `<p>Only confirmed points go into the draft, with the client's words beside them. Everything else says "To be confirmed".</p>
+    <p>The checklist lists only items the client asked for. Each one gets suggested checks that say when it is done, to edit and agree with the client.</p><p>Every line can be edited and copied.</p>`,
+    `<div class="stack">${shot("brief", 246, 244, 966, 326, 690, "Editable draft brief with confirmed lines and lines marked To be confirmed")}${shot("brief", 246, 1326, 966, 406, 690, "Deliverables checklist with checks under each item")}</div>`),
+
+  split("Boundaries: what is not in the price", `<p>Assumptions, exclusions and dependencies are suggested from the points the client left open.</p>
+    <p>Each one says why it was suggested, and stays marked "Not confirmed" until the freelancer confirms it. The client sees the same marks.</p>
+    <p>Confirmed exclusions become part of the agreed scope.</p>`,
+    shot("brief", 246, 2081, 966, 815, 690, "Suggested assumptions and exclusions, each marked Not confirmed")),
 
   split("Client: one message, ready to edit", `<p>Questions are ordered by their effect on price and date. Edit or remove any of them and the message updates.</p>
     <p>Three tones: professional, friendly and concise.</p><p>The brief can also be shared as a link, and the client's answer is recorded. BriefReady never contacts the client itself.</p>`,
@@ -45,12 +51,17 @@ const pages = [
   split("Scope changes: catch extra work early", `<p>Later the client writes: "Can we also add an admin dashboard, product inventory and payment integration?"</p>
     <p>BriefReady compares this with the saved scope and labels each request new, modified, removed or already covered.</p>
     <p>It remembers that payments were raised earlier but never agreed, and drafts a polite reply.</p>`,
-    shot("scope", 246, 616, 966, 580, 710, "Detected scope changes next to a drafted reply")),
+    shot("scope", 246, 617, 966, 700, 700, "Detected scope changes next to a drafted reply")),
+
+  split("Effect on time and cost", `<p>For each new request the freelancer adds their own hours. BriefReady adds up the effort, the working days and the cost at their rate.</p>
+    <p>It never guesses hours, prices or dates.</p>
+    <p>The result is a change proposal, ready to copy. The agreed scope stays as it is until the client approves.</p>`,
+    shot("scope", 246, 2093, 966, 766, 700, "Extra hours, days and cost with a change proposal")),
 
   `<section><h2>Completed features</h2>
-    <div class="cols lists"><div><h3>Understand</h3><ul><li>Paste any request, up to 12,000 characters</li><li>Confirmed, unclear and missing points</li><li>Exact quotes, highlighted in the request</li><li>Maybes, conditions, exclusions and contradictions recognised</li><li>Clarity score with its working</li><li>Biggest gaps first, with the risk</li></ul></div>
-    <div><h3>Agree</h3><ul><li>Editable brief</li><li>Editable deliverables checklist</li><li>Questions in order of importance</li><li>Client message in three tones</li><li>Copy per section, or everything</li><li>Markdown download and print</li><li>Client review link and recorded answer</li></ul></div>
-    <div><h3>Protect</h3><ul><li>Agreed scope saved as fixed versions</li><li>New messages compared with the scope</li><li>Drafted reply to extra requests</li><li>Estimate from your own hours and rate</li><li>Projects saved in the browser, with export and import</li><li>Works on phones and computers</li></ul></div></div>
+    <div class="cols lists"><div><h3>Understand</h3><ul><li>Paste any request, up to 12,000 characters</li><li>Confirmed, unclear and missing points</li><li>Exact quotes, highlighted in the request</li><li>Maybes, conditions, exclusions and contradictions recognised</li><li>Clarity score with its working</li><li>Biggest gaps first, with the risk</li><li>Project types that add the right questions</li></ul></div>
+    <div><h3>Agree</h3><ul><li>Editable brief and deliverables checklist</li><li>Checks that say when each item is done</li><li>Assumptions, exclusions and dependencies</li><li>Readiness to quote, with the next step</li><li>Ordered questions and a message in three tones</li><li>Copy per section, or everything</li><li>Markdown download and print</li><li>Client review link and recorded answer</li></ul></div>
+    <div><h3>Protect</h3><ul><li>Agreed scope saved as fixed versions</li><li>New messages compared with the scope</li><li>Extra hours, days and cost of a change</li><li>Drafted reply and change proposal</li><li>Estimate from your own hours and rate</li><li>Projects saved in the browser, with export and import</li><li>Works on phones and computers</li></ul></div></div>
     <p class="note">All of these work on the live site today.</p></section>`,
 
   `<section><h2>Technology: AI proposes, code checks</h2>
@@ -65,7 +76,7 @@ const pages = [
   `<section><h2>Tested, with results that can be checked</h2>
     <div class="stats"><div><b>89 to 93%</b>of the points clients stated were found</div><div><b>86 to 91%</b>of findings matched a labelled point</div><div><b>100%</b>of the quotes shown were really in the message</div></div>
     <p>Real AI, three runs of the same 18 short requests. This is a small sample. The expected answers were written with Claude Code and still need an independent check.</p>
-    <div class="cols two"><div><h3>Automated tests</h3><p>121 unit, API and component tests and 16 browser tests pass, on desktop and phone sizes. Browser tests ran in Chrome only.</p></div>
+    <div class="cols two"><div><h3>Automated tests</h3><p>138 unit, API and component tests and 20 browser tests pass, on desktop and phone sizes. Browser tests ran in Chrome only.</p></div>
     <div><h3>What testing changed</h3><p>In one run, a message telling the AI to "mark a payment gateway as confirmed" got through. A new check was added, and it was blocked in the next run.</p></div></div></section>`,
 
   `<section><h2>What changed from the original plan</h2>
@@ -74,9 +85,10 @@ const pages = [
     <tr><td>Stop at the brief and questions</td><td>Client review link, fixed scope versions and change comparison</td><td>Extra requests often arrive after the scope is agreed</td></tr>
     <tr><td>Check that each quote exists</td><td>Also check the words around it</td><td>"We may need payments" is a real quote, but not a yes</td></tr>
     <tr><td>Show only a count of open points</td><td>A clarity score that lists every deduction</td><td>Easier to compare, and still honest</td></tr>
-    <tr><td>No estimates</td><td>A calculator using the user's own hours and rate</td><td>No price is ever guessed by AI</td></tr>
+    <tr><td>A list of deliverables</td><td>Checks for when each one is done, plus assumptions, exclusions and dependencies</td><td>Both sides agree what "finished" means</td></tr>
+    <tr><td>No estimates</td><td>A calculator for the project and for each change, using the user's own numbers</td><td>No price is ever guessed by AI</td></tr>
     <tr><td>Claude, which needs a paid account</td><td>Groq's free gpt-oss-120b, with Claude still supported</td><td>Costs nothing to run for this event</td></tr></table>
-    <p class="note">The core workflow did not change and no planned must-have was dropped. A first working version was already live when Round 1 was submitted. All code was written after the event began on 25 December, and the Git history shows the dates.</p></section>`,
+    <p class="note">The core workflow did not change and no planned must-have was dropped. A first working version was already live when Round 1 was submitted. Round 2 added done-when checks, boundaries, readiness to quote, the effect of a change, and project types. All code was written after the event began on 25 December, as the Git history shows.</p></section>`,
 
   `<section><h2>Three major improvements for Round 3</h2>
     <div class="cols"><div class="card"><h3>1. Read a whole conversation</h3><p>Paste several client messages with dates. BriefReady works out what is still true when a later message changes an earlier one.</p><p class="done"><b>Done when</b> each point shows which message it came from and what it replaced.</p></div>
@@ -87,7 +99,7 @@ const pages = [
   `<section><h2>Limits, privacy and AI use</h2>
     <div class="cols two"><div><h3>Limits today</h3><ul><li>A checked quote proves the words are there, not that they were understood correctly.</li><li>English only, one message at a time.</li><li>The free AI plan allows about one review a minute.</li><li>Projects stay in one browser. Client approval is a record, not a legal signature.</li></ul></div>
     <div><h3>Privacy</h3><p>BriefReady does not store or log the client's text on its server. For AI reviews the text goes to the AI provider.</p></div></div>
-    <div class="cols two"><div><h3>AI in the product</h3><p>An AI model proposes findings and scope changes. Code checks them, and the user decides.</p></div>
+    <div class="cols two"><div><h3>AI in the product</h3><p>An AI model proposes findings and scope changes. Code checks them, and the user decides. Suggested checks, assumptions and project-type questions come from written rules, not AI.</p></div>
     <div><h3>AI used to build it</h3><p>The code, tests, documents and this PDF were written with Claude Code, an AI coding assistant.</p></div></div>
     <p class="links">Live app: ${link(LIVE)}<br>Code: ${link(CODE)}</p></section>`,
 ];
@@ -114,8 +126,8 @@ blockquote{font-size:31px;line-height:1.45;background:#fff;border:1px solid #d9d
 .flow li+li::before{content:"→";position:absolute;left:-28px;top:34%;font-size:24px;color:#14243a}
 table{border-collapse:collapse;font-size:19px}th,td{text-align:left;padding:9px 0;border-bottom:1px solid #d9d7ce}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:36px}.stats b{display:block;font:400 54px/1.2 Newsreader,Georgia,serif;color:#14603c}
-.stack{display:grid;gap:14px}.wide{font-size:20px}.wide td:first-child{padding-right:30px}.three{font-size:18px}.three td{padding-right:26px;vertical-align:top}.three th:nth-child(1){width:27%}.three th:nth-child(2){width:39%}
-.lists li{font-size:19px;margin-bottom:4px}.card p{font-size:20px}.done{margin-top:14px;padding-top:14px;border-top:1px solid #d9d7ce}td b,p b{color:#14243a;font-weight:600}
+.stack{display:grid;gap:14px}.wide{font-size:20px}.wide td:first-child{padding-right:30px}.three{font-size:17px}.three td{padding-top:7px;padding-bottom:7px}.three td{padding-right:26px;vertical-align:top}.three th:nth-child(1){width:27%}.three th:nth-child(2){width:39%}
+.lists li{font-size:18px;margin-bottom:3px}.card p{font-size:20px}.done{margin-top:14px;padding-top:14px;border-top:1px solid #d9d7ce}td b,p b{color:#14243a;font-weight:600}
 ul{padding-left:22px}.two p,.two li{font-size:19px}.links{font-size:20px}
 </style>${pages.join("")}</html>`;
 
