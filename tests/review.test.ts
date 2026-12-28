@@ -97,7 +97,14 @@ describe("a real quote with the wrong meaning", () => {
     expect(ai(unsure, { title: "Blog", evidenceQuote: unsure }).decision).toBe("tentative");
     expect(ai("Add a blog; it matters most.", { title: "Blog", evidenceQuote: "Add a blog; it matters most" }).decision).toBe("required");
   });
+  it("keeps the thing being built on the checklist when the model calls it a goal", () => {
+    const text = "We need a website.";
+    const r = buildReview({ findings: [proposed({ title: "Website", category: "goal", evidenceQuote: "a website" })] }, text, "ai");
+    expect(r.checklist.map((c) => c.text)).toEqual(["Website"]);
+    expect(section(r, "deliverable")[0].value).toContain("Website");
+  });
   it("never confirms a deadline without a date", () => {
+    expect(ai("Finish it quickly.", { topic: "performance", category: "timeline", evidenceQuote: "Finish it quickly" }).status).toBe("unclear");
     expect(ai(TEXT, { topic: "deadline", evidenceQuote: "Launch ASAP" }).status).toBe("unclear");
   });
   it("keeps a conflict only when both quotes are real", () => {

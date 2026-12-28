@@ -25,7 +25,7 @@ function checkContext(item: ProposedFinding, quote: string, text: string): { dec
   const keep = { decision: item.decision, caution: null };
   if (item.decision !== "required" && item.decision !== "excluded") return keep;
 
-  if (item.decision === "required" && item.topic === "deadline" && !/\d|\b(one|two|three|four|five|six|week|month|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|christmas|easter|diwali)\b/i.test(quote))
+  if (item.decision === "required" && (item.topic === "deadline" || item.category === "timeline") && !/\d|\b(one|two|three|four|five|six|week|month|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|christmas|easter|diwali)\b/i.test(quote))
     return { decision: "ambiguous", caution: "Marked unclear because the quote has no date or duration." };
 
   // Read from both ends of the quote, so a "maybe" or "later" inside it counts too.
@@ -49,7 +49,9 @@ export function verifyEvidence(proposed: Extraction["findings"], requestText: st
   const findings: Finding[] = [];
   const needsReview: string[] = [];
 
-  for (const item of proposed) {
+  for (const proposal of proposed) {
+    // The model sometimes files the thing being built as a goal, which would leave it off the checklist.
+    const item: ProposedFinding = proposal.topic === "deliverables" ? { ...proposal, category: "deliverable" } : proposal;
     let offsets: number[] = [];
     let quote: string | null = null;
     let conflictQuote: string | null = null;
