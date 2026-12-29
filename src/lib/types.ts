@@ -32,6 +32,19 @@ const Proposed = z.object({
 });
 
 export const ExtractionSchema = z.object({ findings: z.array(Proposed) });
+/** For several messages, the model also says which earlier words a point replaces. */
+export const ConversationExtractionSchema = z.object({ findings: z.array(Proposed.extend({ replacesQuote: z.string().nullable() })) });
+
+/** One message of a pasted conversation, as a range of the request text. Oldest first. */
+const MessageSchema = z.object({
+  from: z.string().max(80),
+  /** As shown to the user: "12 Jan 2027, 10:15" or "Day 2". */
+  at: z.string().max(40).nullable(),
+  /** False for the freelancer's own messages. They are context, never evidence. */
+  byClient: z.boolean(),
+  start: z.number().int().min(0),
+  end: z.number().int().min(1),
+});
 
 const FindingSchema = Proposed.extend({
   id: z.string(),
@@ -42,6 +55,8 @@ const FindingSchema = Proposed.extend({
   offsets: z.array(z.number()),
   /** Why code changed the proposed decision, if it did. */
   caution: z.string().nullable(),
+  /** The client's earlier words that a later message changed or cancelled. */
+  replaces: z.array(z.object({ quote: z.string(), offset: z.number() })).optional(),
 });
 
 const BriefFieldSchema = z.object({
@@ -85,8 +100,10 @@ const ReviewSchema = z.object({
   questions: z.array(QuestionSchema),
 });
 
-export const RequestSchema = z.object({ requestText: z.string().trim().min(1).max(MAX_LENGTH), template: TemplateSchema.optional() });
-export const AnalyzeResponseSchema = z.object({ originalRequest: z.string(), review: ReviewSchema });
+export const RequestSchema = z
+  .object({ requestText: z.string().trim().min(1).max(MAX_LENGTH), template: TemplateSchema.optional(), messages: z.array(MessageSchema).max(300).default([]) })
+  .refine(({ requestText, messages }) => messages.every((m, i) => m.start >= (messages[i - 1]?.end ?? 0) && m.end > m.start && m.end <= requestText.length) && (!messages.length || messages.some((m) => m.byClient)));
+export const AnalyzeResponseSchema = z.object({ originalRequest: z.string(), messages: z.array(MessageSchema).default([]), review: ReviewSchema });
 
 // --- Scope changes ---
 
@@ -186,6 +203,8 @@ export const ProjectSchema = z.object({
   createdAt: z.string().optional(),
   updatedAt: z.string(),
   originalRequest: z.string(),
+  /** Empty when the request is a single message. */
+  messages: z.array(MessageSchema).default([]),
   template: TemplateSchema.optional(),
   /** Analysis as returned. Never edited; the user's edits live in `draft`. */
   review: ReviewSchema,
@@ -217,8 +236,9 @@ export const SharedBriefSchema = z.object({
 });
 export const ClientResponse = ClientResponseSchema;
 
-export type Extraction = z.infer<typeof ExtractionSchema>;
-export type ProposedFinding = Extraction["findings"][number];
+export type ProposedFinding = z.infer<typeof Proposed> & { replacesQuote?: string | null };
+export type Extraction = { findings: ProposedFinding[] };
+export type Message = z.infer<typeof MessageSchema>;
 export type Finding = z.infer<typeof FindingSchema>;
 export type Status = Finding["status"];
 export type Decision = Finding["decision"];

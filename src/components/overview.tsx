@@ -26,6 +26,7 @@ const TILE: Record<Status, { icon: IconName; box: string; dot: string }> = {
 function Summary({ project, onGo }: { project: Project; onGo: (tab: Destination) => void }) {
   const { findings } = project.review;
   const { questions } = project.draft;
+  const changed = findings.filter((f) => f.replaces).length;
   return (
     <>
       <ul aria-label="What we found" className="grid gap-3 sm:grid-cols-3">
@@ -46,6 +47,7 @@ function Summary({ project, onGo }: { project: Project; onGo: (tab: Destination)
               <h2 id="request-heading" className="flex items-center gap-2 text-lg font-bold"><Icon name="quote" className="size-5 text-pen" /> Client request</h2>
               <button type="button" className="btn" onClick={() => onGo("evidence")}>See the evidence</button>
             </div>
+            {project.messages.length > 0 && <p className="mt-1 text-sm text-soft">{project.messages.length} messages. {changed ? `${changed} ${changed === 1 ? "point was" : "points were"} changed by a later message.` : "No point was changed by a later message."}</p>}
             <p className="mt-3 line-clamp-6 leading-relaxed whitespace-pre-wrap wrap-break-word">{project.originalRequest}</p>
           </section>
           <section aria-labelledby="ask-heading" className="card">

@@ -186,7 +186,7 @@ it("exports edits, the score and an honest approval line", () => {
 });
 
 it("names projects after the work, and repairs old cut-off names", () => {
-  const make = (text: string) => createProject({ originalRequest: text, review: buildReview(basicScan(text), text, "basic") });
+  const make = (text: string) => createProject({ originalRequest: text, messages: [], review: buildReview(basicScan(text), text, "basic") });
   expect(EXAMPLES.map((e) => make(e.text).name)).toEqual(["Website for small clothing business", "Website for small consulting business", "Online shop"]);
   expect(make("Thanks for the call.").name).toBe("New project");
   const p = make(EXAMPLES[1].text);
@@ -194,7 +194,7 @@ it("names projects after the work, and repairs old cut-off names", () => {
   expect(parseProjectFile(JSON.stringify({ ...p, name: "My own name" }))!.name).toBe("My own name");
 });
 
-const bakery = () => createProject({ originalRequest: EXAMPLES[2].text, review: buildReview(basicScan(EXAMPLES[2].text), EXAMPLES[2].text, "basic") });
+const bakery = () => createProject({ originalRequest: EXAMPLES[2].text, messages: [], review: buildReview(basicScan(EXAMPLES[2].text), EXAMPLES[2].text, "basic") });
 
 describe("projects saved by an earlier version", () => {
   /** The shape before criteria, boundaries, settled points and extra hours existed. */
@@ -314,7 +314,7 @@ describe("dashboard", () => {
   it("picks an icon from the project type, then from the words", () => {
     expect(projectKind({ ...p, template: "design" })).toBe("design");
     expect(projectKind(p)).toBe("website");
-    expect(EXAMPLES.map((e) => projectKind(createProject({ originalRequest: e.text, review: buildReview(basicScan(e.text), e.text, "basic") })))).toEqual(["website", "website", "ecommerce"]);
+    expect(EXAMPLES.map((e) => projectKind(createProject({ originalRequest: e.text, messages: [], review: buildReview(basicScan(e.text), e.text, "basic") })))).toEqual(["website", "website", "ecommerce"]);
   });
   it("says how long ago in words", () => {
     const now = Date.parse("2027-01-31T12:00:00Z");

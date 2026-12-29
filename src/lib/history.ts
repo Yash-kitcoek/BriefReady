@@ -1,4 +1,5 @@
 import { CLASSIFICATION_LABELS, KIND_NOTE } from "./compare";
+import { messageAt, messageName } from "./conversation";
 import { shortPrint } from "./fingerprint";
 import type { Project } from "./types";
 
@@ -10,7 +11,7 @@ export function history(p: Project): Entry[] {
   const entries: Entry[] = [
     {
       at: p.createdAt ?? null, who: "Client", title: "Request received and analysed",
-      lines: [`“${p.originalRequest.length > 240 ? `${p.originalRequest.slice(0, 240)}...` : p.originalRequest}”`, `Latest analysis: ${count("confirmed")} confirmed, ${count("unclear")} unclear, ${count("missing")} missing. ${p.review.mode === "ai" ? "Read by AI, checked by code." : "Basic keyword scan, not AI."}`],
+      lines: [...(p.messages.length ? [`Conversation of ${p.messages.length} messages, ${p.messages.filter((m) => m.byClient).length} from the client.`, ...p.review.findings.flatMap((f) => (f.replaces ?? []).map((r) => `${f.title}: “${r.quote}” was replaced by “${f.evidenceQuote}” (${messageName(p.messages, messageAt(p.messages, f.offsets.at(-1)!))})`))] : []), `“${p.originalRequest.length > 240 ? `${p.originalRequest.slice(0, 240)}...` : p.originalRequest}”`, `Latest analysis: ${count("confirmed")} confirmed, ${count("unclear")} unclear, ${count("missing")} missing. ${p.review.mode === "ai" ? "Read by AI, checked by code." : "Basic keyword scan, not AI."}`],
     },
     ...p.shares.map((s): Entry => ({ at: s.createdAt, who: "You", title: "Brief shared with the client", lines: [`The link works until ${s.expiresAt.slice(0, 10)}.`] })),
     ...p.responses.map((r): Entry => ({ at: r.respondedAt, who: `${r.name} (name typed by the client)`, title: r.decision === "approved" ? "Client approved the brief" : "Client asked for changes", lines: r.comment ? [`“${r.comment}”`] : [] })),

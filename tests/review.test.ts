@@ -101,6 +101,10 @@ describe("a real quote with the wrong meaning", () => {
     expect(ai("Our competitor has a blog. We want a one-page site.", { decision: "excluded", title: "Blog", evidenceQuote: "blog" })).toMatchObject({ decision: "ambiguous", caution: expect.any(String) });
     expect(ai("Landing page. No blog.", { decision: "excluded", title: "Blog", evidenceQuote: "No blog" }).decision).toBe("excluded");
   });
+  it("reads \"do not forget\" as a request", () => {
+    for (const lead of ["Do not forget", "Don't forget", "Please don’t forget"]) expect(ai(`${lead} the logo.`, { title: "Logo", evidenceQuote: "the logo" }).decision).toBe("required");
+    expect(ai("Forget the logo.", { title: "Logo", evidenceQuote: "the logo" }).status).toBe("unclear");
+  });
   it("still reads a no when it ends in please", () => {
     const text = "We want a shop. No blog please.";
     for (const evidenceQuote of ["No blog please", "No blog please.", "No blog"]) {

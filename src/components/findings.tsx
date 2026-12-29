@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { messageAt, messageName } from "@/lib/conversation";
 import { segment } from "@/lib/evidence";
 import { MARK, rangesOf, TONE_ORDER } from "@/lib/highlight";
 import { REQUIREMENT_TYPES, typeOf, type RequirementType } from "@/lib/topics";
-import { CATEGORY_LABELS, DECISION_LABELS, type Finding, type Status } from "@/lib/types";
+import { CATEGORY_LABELS, DECISION_LABELS, type Finding, type Message, type Status } from "@/lib/types";
 
 export const STATUS: Record<Status, { label: string; icon: string; short: string; text: string; bar: string }> = {
   confirmed: { label: "Confirmed", icon: "✓", short: "Clear requirements", text: "text-confirmed", bar: "border-l-confirmed" },
@@ -13,28 +14,48 @@ export const STATUS: Record<Status, { label: string; icon: string; short: string
 };
 export const STATUSES = Object.keys(STATUS) as Status[];
 
-export function Evidence({ text, findings, activeId, onSelect }: { text: string; findings: Finding[]; activeId: string | null; onSelect: (id: string) => void }) {
+export function Evidence({ text, messages, findings, activeId, onSelect }: { text: string; messages: Message[]; findings: Finding[]; activeId: string | null; onSelect: (id: string) => void }) {
   const active = findings.find((f) => f.id === activeId) ?? findings[0];
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[1.25fr_1fr]">
       <section aria-labelledby="original-heading" className="card lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 id="original-heading" className="text-lg font-semibold">Original request</h2>
-          <p className="text-sm text-soft"><mark className="bg-confirmed-mark px-1 text-ink">Confirmed</mark> <mark className="bg-unclear-mark px-1 text-ink">Unclear</mark></p>
+          <p className="text-sm text-soft"><mark className="bg-confirmed-mark px-1 text-ink">Confirmed</mark> <mark className="bg-unclear-mark px-1 text-ink">Unclear</mark>{findings.some((f) => f.replaces) && <> <mark className={`${MARK.replaced} px-1 text-ink`}>Replaced later</mark></>}</p>
         </div>
-        <Highlighted text={text} findings={findings} activeId={active?.id ?? null} onSelect={onSelect} />
-        {active && <Detail finding={active} />}
+        <Highlighted text={text} messages={messages} findings={findings} activeId={active?.id ?? null} onSelect={onSelect} />
+        {active && <Detail finding={active} messages={messages} />}
       </section>
-      <FindingList findings={findings} activeId={active?.id ?? null} onSelect={onSelect} />
+      <FindingList findings={findings} messages={messages} activeId={active?.id ?? null} onSelect={onSelect} />
     </div>
   );
 }
 
-function Highlighted({ text, findings, activeId, onSelect }: { text: string; findings: Finding[]; activeId: string | null; onSelect: (id: string) => void }) {
-  const segments = segment(text, rangesOf(findings, text), TONE_ORDER);
+function Highlighted({ text, messages, findings, activeId, onSelect }: { text: string; messages: Message[]; findings: Finding[]; activeId: string | null; onSelect: (id: string) => void }) {
+  const ranges = rangesOf(findings, text);
+  if (!messages.length) return <Marked text={text} ranges={ranges} activeId={activeId} onSelect={onSelect} scrollTarget />;
+  const current = findings.find((f) => f.id === activeId)?.offsets.at(-1);
+  return (
+    <ol className="mt-4 space-y-4">
+      {messages.map((m, i) => (
+        <li key={m.start} className={`rounded-xl border border-line p-3 ${m.byClient ? "" : "bg-desk text-soft"}`}>
+          <p className="text-sm text-soft"><strong className="text-ink">{i + 1}. {m.from}</strong>{m.at && `, ${m.at}`}{!m.byClient && ". Yours, so not used as evidence."}</p>
+          <Marked
+            text={text.slice(m.start, m.end)}
+            ranges={m.byClient ? ranges.filter((r) => r.start >= m.start && r.end <= m.end).map((r) => ({ ...r, start: r.start - m.start, end: r.end - m.start })) : []}
+            activeId={activeId} onSelect={onSelect} scrollTarget={current !== undefined && messageAt(messages, current) === i}
+          />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Marked({ text, ranges, activeId, onSelect, scrollTarget }: { text: string; ranges: ReturnType<typeof rangesOf>; activeId: string | null; onSelect: (id: string) => void; scrollTarget?: boolean }) {
+  const segments = segment(text, ranges, TONE_ORDER);
   const firstActive = segments.findIndex((s) => activeId && s.ids.includes(activeId));
   return (
-    <p className="mt-4 text-lg leading-loose whitespace-pre-wrap wrap-break-word">
+    <p className="mt-1 text-lg leading-loose whitespace-pre-wrap wrap-break-word">
       {segments.map((s, i) => {
         if (!s.tone) return s.text;
         const active = !!activeId && s.ids.includes(activeId);
@@ -43,14 +64,14 @@ function Highlighted({ text, findings, activeId, onSelect }: { text: string; fin
         return (
           <mark
             key={i}
-            id={i === firstActive ? "active-evidence" : undefined}
+            id={scrollTarget && i === firstActive ? "active-evidence" : undefined}
             data-active={active || undefined}
             role="button"
             tabIndex={0}
             aria-pressed={active}
             onClick={select}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(); } }}
-            className={`${MARK[s.tone]} cursor-pointer rounded-xs text-ink decoration-2 underline-offset-4 hover:underline ${active ? "underline decoration-pen decoration-3" : ""}`}
+            className={`${MARK[s.tone]} cursor-pointer rounded-xs text-ink underline-offset-4 ${s.tone === "replaced" ? (active ? "bg-tint" : "") : `decoration-2 hover:underline ${active ? "underline decoration-pen decoration-3" : ""}`}`}
           >
             {s.text}
           </mark>
@@ -60,8 +81,9 @@ function Highlighted({ text, findings, activeId, onSelect }: { text: string; fin
   );
 }
 
-function Detail({ finding: f }: { finding: Finding }) {
+function Detail({ finding: f, messages }: { finding: Finding; messages: Message[] }) {
   const style = STATUS[f.status];
+  const source = (offset: number) => messages.length > 0 && <span className="block text-sm text-soft">From {messageName(messages, messageAt(messages, offset))}</span>;
   return (
     <div id="finding-detail" aria-live="polite" className="mt-6 border-t border-line pt-5">
       <p className="text-sm text-soft">
@@ -76,8 +98,10 @@ function Detail({ finding: f }: { finding: Finding }) {
         <dd>
           {f.evidenceQuote ? <span className="whitespace-pre-wrap wrap-break-word">“{f.evidenceQuote}”</span> : "None. The request does not answer this."}
           {f.conflictQuote && <span className="mt-1 block whitespace-pre-wrap wrap-break-word">but also: “{f.conflictQuote}”</span>}
+          {f.offsets.length > 0 && source(f.offsets.at(-1)!)}
           {f.offsets.length > 1 && <span className="mt-1 block text-sm text-soft">These words appear {f.offsets.length} times. All are highlighted, so check which one applies.</span>}
         </dd>
+        {f.replaces && <><dt className="text-soft">Replaced</dt><dd className="space-y-1.5">{f.replaces.map((r) => <span key={r.offset} className="block"><s className="whitespace-pre-wrap wrap-break-word">“{r.quote}”</s>{source(r.offset)}</span>)}</dd></>}
         {f.whyItMatters && <><dt className="text-soft">Why it matters</dt><dd>{f.whyItMatters}</dd></>}
         {f.ifUnresolved && <><dt className="text-soft">Possible risk</dt><dd>{f.ifUnresolved}</dd></>}
         {f.question && <><dt className="text-soft">Ask</dt><dd className="font-medium">{f.question}</dd></>}
@@ -86,7 +110,7 @@ function Detail({ finding: f }: { finding: Finding }) {
   );
 }
 
-function FindingList({ findings, activeId, onSelect }: { findings: Finding[]; activeId: string | null; onSelect: (id: string) => void }) {
+function FindingList({ findings, messages, activeId, onSelect }: { findings: Finding[]; messages: Message[]; activeId: string | null; onSelect: (id: string) => void }) {
   const [status, setStatus] = useState<Status | "all">("all");
   const [type, setType] = useState<RequirementType | "all">("all");
 
@@ -127,7 +151,7 @@ function FindingList({ findings, activeId, onSelect }: { findings: Finding[]; ac
                     className={`flex min-h-11 w-full cursor-pointer flex-wrap items-center justify-between gap-x-4 rounded-lg border border-l-4 px-3 py-2 text-left transition-colors ${STATUS[s].bar} ${activeId === f.id ? "border-pen bg-tint" : "border-line hover:bg-tint"}`}
                   >
                     <span className="font-medium">{f.title}</span>
-                    <span className="text-sm text-soft">{REQUIREMENT_TYPES[typeOf(f.topic)]} · {DECISION_LABELS[f.decision]}</span>
+                    <span className="text-sm text-soft">{REQUIREMENT_TYPES[typeOf(f.topic)]} · {DECISION_LABELS[f.decision]}{messages.length > 0 && f.offsets.length > 0 && ` · Message ${messageAt(messages, f.offsets.at(-1)!) + 1}`}{f.replaces && ", changed"}</span>
                   </button>
                 </li>
               ))}

@@ -68,6 +68,8 @@ const MATERIAL = /\b(logos?|text|copy|content|photos?|images?|pictures|prices|br
 export const clientSupplies = (sentence: string) => CLIENT_SUPPLIES.test(sentence) && MATERIAL.test(sentence);
 const APPROVAL = /\b(approv(e|es|al|ed)|sign[- ]?off|acceptance|accepted)\b/i;
 const REVISIONS = /\b(\d+|one|two|three|four|five) (rounds?|sets?) of (revisions?|changes|edits|feedback)\b|\b(\d+|one|two|three) (revisions?|review rounds?)\b/i;
+/** "One-page site" is a kind of site, not a count. */
+const PAGE_COUNT = /\b(\d{1,3}|two|three|four|five|six|seven|eight|nine|ten)[- ]pages?\b/i;
 const SUPPORT = /\b(maintenance|support after|ongoing support|after launch|hosting)\b/i;
 
 const PAGE = "(?:[Hh]ome|[Aa]bout(?: [Uu]s)?|[Cc]ontact(?: [Uu]s)?|[Ss]ervices|[Mm]enu|[Gg]allery|FAQ|[Pp]ricing|[Tt]eam|[Pp]ortfolio|[Ss]hop|[Pp]roducts|[Cc]art|[Cc]heckout|[A-Z][a-z]+)";
@@ -171,6 +173,7 @@ export function basicScan(text: string): Extraction {
     if (MONEY.test(sentence)) confirm("budget", "constraint", "Budget", sentence);
     if (APPROVAL.test(sentence)) confirm("approval", "acceptance", "Approval", sentence);
     if (REVISIONS.test(sentence)) confirm("revisions", "acceptance", "Revision limit", sentence);
+    if (PAGE_COUNT.test(sentence)) confirm("other", "constraint", "Number of pages", sentence);
     if (SUPPORT.test(sentence)) confirm("maintenance", "responsibility", "Support after launch", sentence);
   }
 
