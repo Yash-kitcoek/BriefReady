@@ -1,5 +1,5 @@
 import { clientText, messageAt } from "./conversation";
-import { clientQuote, findOffsets } from "./evidence";
+import { clientQuote, findOffsets, quoted } from "./evidence";
 import { isRequest, onlyInAiOrder, readDecision, splitClauses, splitSentences } from "./language";
 import { suggestCriteria } from "./suggest";
 import { TOPICS, type Topic } from "./topics";
@@ -20,6 +20,10 @@ export const statusOf = (decision: Decision): Status =>
 
 const normalise = (s: string) =>
   s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter((w) => w && !["a", "an", "the", "page", "section", "feature"].includes(w)).join(" ");
+
+export const isSameThing = (a: string, b: string) => normalise(a) === normalise(b);
+/** Confirmed points are separate facts; open points on a single-answer topic are one decision. */
+export const keyOf = (topic: Topic, title: string, status: Status) => (TOPICS[topic].single && status !== "confirmed" ? topic : `${topic}:${normalise(title)}`);
 
 /** What the client's words around a quote decide, whatever the model made of them. */
 function readQuote(quote: string, text: string) {
@@ -103,8 +107,7 @@ export function verifyEvidence(proposed: Extraction["findings"], requestText: st
     }
 
     const status = statusOf(decision);
-    // Confirmed points are separate facts; open points on a single-answer topic are one decision.
-    const decisionKey = TOPICS[item.topic].single && status !== "confirmed" ? item.topic : `${item.topic}:${normalise(item.title)}`;
+    const decisionKey = keyOf(item.topic, item.title, status);
     if (findings.some((f) => f.decisionKey === decisionKey && f.decision === decision && sameMessage(f, offsets) && (f.evidenceQuote === quote || status === "confirmed"))) continue;
     findings.push({
       ...item, decision, status, decisionKey, caution, evidenceQuote: quote, conflictQuote, offsets,
@@ -140,14 +143,14 @@ function applyLaterMessages(findings: Finding[], messages: Message[], text: stri
     const status = statusOf(decision);
     return {
       ...f, decision, status, caution, evidenceQuote: b.quote, conflictQuote: null, offsets: [b.offset], replaces: [...(f.replaces ?? []), a],
-      detail: "A later message changed this.", decisionKey: status === "confirmed" ? `${f.topic}:${normalise(f.title)}` : f.decisionKey,
+      detail: "A later message changed this.", decisionKey: keyOf(f.topic, f.title, status),
       ...(status === "confirmed" && { question: null, whyItMatters: null, ifUnresolved: null }),
     };
   });
 
   // Oldest first, so each point meets the ones it may replace.
   for (const f of resolved.toSorted((a, b) => messageOf(a) - messageOf(b))) {
-    const before = f.offsets.length ? current.filter((o) => o.offsets.length && messageOf(o) < messageOf(f) && (normalise(o.title) === normalise(f.title) || (ONE_ANSWER.includes(f.topic) && o.topic === f.topic && o.status === "unclear" && f.status === "confirmed"))) : [];
+    const before = f.offsets.length ? current.filter((o) => o.offsets.length && messageOf(o) < messageOf(f) && (isSameThing(o.title, f.title) || (ONE_ANSWER.includes(f.topic) && o.topic === f.topic && o.status === "unclear" && f.status === "confirmed"))) : [];
     if (before.some((o) => o.decision === f.decision && !isValue(f) && !f.replaces)) continue; // Said again, nothing new.
     for (const o of before) current.splice(current.indexOf(o), 1);
     const replaces = [...before.flatMap((o) => [...(o.replaces ?? []), { quote: o.evidenceQuote!, offset: o.offsets[0] }]), ...(f.replaces ?? [])]
@@ -206,7 +209,7 @@ function buildBrief(findings: Finding[]): BriefSection[] {
     ],
   };
   // The client's own words go in the brief, so a loose title cannot change what was agreed.
-  const line = (f: Finding) => ({ value: `${f.title}: "${f.evidenceQuote}"`, state: "confirmed" as const, sourceFindingIds: [f.id] });
+  const line = (f: Finding) => ({ value: quoted(f), state: "confirmed" as const, sourceFindingIds: [f.id] });
 
   const sections = BRIEF_ORDER.map((category): BriefSection => {
     const mine = required.filter((f) => f.category === category);
@@ -226,21 +229,23 @@ function buildBrief(findings: Finding[]): BriefSection[] {
   return [summary, ...sections];
 }
 
-export function buildReview(extraction: Extraction, requestText: string, mode: Review["mode"], messages: Message[] = []): Review {
-  const { findings, needsReview } = verifyEvidence(extraction.findings, requestText, mode, messages);
-
-  const questions = openDecisions(findings).map((group, i) => ({
-    id: `q${i + 1}`,
+/** Everything the findings decide. Ids follow the finding, so they survive a correction. */
+export function derive(findings: Finding[]): Pick<Review, "brief" | "checklist" | "questions"> {
+  const questions = openDecisions(findings).map((group) => ({
+    id: `q-${group[0].id}`,
     priority: group[0].impact,
     category: group[0].category,
     question: group[0].question!,
     reason: group[0].whyItMatters!,
     relatedFindingIds: group.map((f) => f.id),
   }));
-
   const checklist = findings
     .filter((f) => f.decision === "required" && (f.category === "deliverable" || f.category === "feature"))
-    .map((f, i) => ({ id: `c${i + 1}`, text: f.title, sourceFindingIds: [f.id], checked: false, criteria: suggestCriteria(f.title, findings) }));
+    .map((f) => ({ id: `c-${f.id}`, text: f.title, sourceFindingIds: [f.id], checked: false, criteria: suggestCriteria(f.title, findings) }));
+  return { brief: buildBrief(findings), checklist, questions };
+}
 
-  return { mode, findings, needsReview, brief: buildBrief(findings), checklist, questions };
+export function buildReview(extraction: Extraction, requestText: string, mode: Review["mode"], messages: Message[] = []): Review {
+  const { findings, needsReview } = verifyEvidence(extraction.findings, requestText, mode, messages);
+  return { mode, findings, needsReview, ...derive(findings) };
 }

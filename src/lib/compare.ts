@@ -23,7 +23,7 @@ export function scopeFromFindings(findings: Finding[]): ScopeItem[] {
     .filter((f) => f.status === "confirmed" || ["tentative", "conditional", "conflicting"].includes(f.decision))
     .map((f) => ({
       id: f.id,
-      title: f.topic === "deadline" || f.topic === "budget" ? `${f.title}: ${f.evidenceQuote}` : f.title,
+      title: f.evidenceQuote && (f.topic === "deadline" || f.topic === "budget") ? `${f.title}: ${f.evidenceQuote}` : f.title,
       topic: f.topic,
       kind: f.decision === "required" ? "included" : f.decision === "excluded" ? "excluded" : "undecided",
     }));

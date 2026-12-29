@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/analyze/route";
 import { POST as COMPARE } from "@/app/api/compare/route";
+import { POST as RECONSIDER } from "@/app/api/reconsider/route";
 import { proposed } from "./helpers";
 
 const TEXT = "We need a Contact page.";
@@ -194,4 +195,44 @@ it("adds the project type's questions to the reply, and rejects an unknown type"
   expect(review.findings.find((f: { title: string }) => f.title === "Domain and hosting")).toMatchObject({ status: "missing", evidenceQuote: null });
   expect(review.checklist.map((c: { text: string }) => c.text)).toEqual(["Contact page"]);
   expect((await post({ requestText: TEXT, template: "casino" })).status).toBe(400);
+});
+
+describe("conversations and second looks", () => {
+  const chat = "We need a blog.\n\nShall I add a shop?\n\nNo blog please.";
+  const messages = [{ from: "Asha", at: "Day 1", byClient: true, start: 0, end: 15 }, { from: "Me", at: null, byClient: false, start: 17, end: 36 }, { from: "Asha", at: "Day 2", byClient: true, start: 38, end: 53 }];
+  const blog = { title: "Blog", topic: "features" as const, category: "feature" as const };
+
+  it("tells the model who said what, and lets the later message win", async () => {
+    fetchMock.mockImplementation(async () => message(JSON.stringify({ findings: [
+      { ...proposed({ ...blog, decision: "excluded", evidenceQuote: "No blog please" }), replacesQuote: "We need a blog" },
+      { ...proposed({ title: "Shop", evidenceQuote: "a shop" }), replacesQuote: null },
+    ] })));
+    const body = await (await post({ requestText: chat, messages })).json();
+    const sent = String(fetchMock.mock.calls[0][1]!.body);
+    expect(sent).toContain("[message 1, client, Day 1]");
+    expect(sent).toContain("[message 2, freelancer]");
+    expect(sent).not.toContain("Asha");
+    expect(body.messages).toEqual(messages);
+    expect(body.review.findings[0]).toMatchObject({ decision: "excluded", replaces: [{ quote: "We need a blog", offset: 0 }] });
+    expect(body.review.needsReview).toEqual(["Shop"]);
+  });
+  it.each([["out of range", [{ ...messages[0], end: 999 }]], ["overlapping", [messages[0], { ...messages[2], start: 3 }]], ["without a client", [messages[1]]]])("rejects messages that are %s", async (_, bad) => {
+    expect((await post({ requestText: chat, messages: bad })).status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  const ask = (note = "Only maybe") => send(RECONSIDER, { requestText: "We need a site. Maybe payments.", title: "Payments", decision: "required", quote: "payments", note });
+  it("gives a second opinion that is checked like the first", async () => {
+    fetchMock.mockImplementation(async () => message(JSON.stringify({ findings: [proposed({ title: "Payments", topic: "payments", evidenceQuote: "payments" })] })));
+    expect((await (await ask()).json()).finding).toMatchObject({ decision: "tentative", evidenceQuote: "payments" });
+    fetchMock.mockImplementation(async () => message(JSON.stringify({ findings: [proposed({ title: "Refunds", evidenceQuote: "refunds are needed" })] })));
+    expect((await (await ask()).json()).finding).toBeNull();
+    expect((await ask("  ")).status).toBe(400);
+  });
+  it("says so when the AI is not available", async () => {
+    vi.stubEnv("AI_PROVIDER_API_KEY", "");
+    const res = await ask();
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toContain("set this point yourself");
+  });
 });

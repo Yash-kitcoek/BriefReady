@@ -1,11 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { correctFinding, rejectFinding, undoCorrection, type Corrected, type Correction } from "@/lib/correct";
 import { messageAt, messageName } from "@/lib/conversation";
 import { segment } from "@/lib/evidence";
 import { MARK, rangesOf, TONE_ORDER } from "@/lib/highlight";
 import { REQUIREMENT_TYPES, typeOf, type RequirementType } from "@/lib/topics";
-import { CATEGORY_LABELS, DECISION_LABELS, type Finding, type Message, type Status } from "@/lib/types";
+import { CATEGORY_LABELS, DECISION_LABELS, type Finding, type Message, type Project, type Status } from "@/lib/types";
+import type { Update } from "./client-tab";
+import { CorrectForm } from "./correct-form";
+import { toast } from "./ui";
 
 export const STATUS: Record<Status, { label: string; icon: string; short: string; text: string; bar: string }> = {
   confirmed: { label: "Confirmed", icon: "✓", short: "Clear requirements", text: "text-confirmed", bar: "border-l-confirmed" },
@@ -14,8 +18,25 @@ export const STATUS: Record<Status, { label: string; icon: string; short: string
 };
 export const STATUSES = Object.keys(STATUS) as Status[];
 
-export function Evidence({ text, messages, findings, activeId, onSelect }: { text: string; messages: Message[]; findings: Finding[]; activeId: string | null; onSelect: (id: string) => void }) {
+export function Evidence({ project, update, activeId, onSelect }: { project: Project; update: Update; activeId: string | null; onSelect: (id: string) => void }) {
+  const { originalRequest: text, messages, review: { findings, rejected = [] } } = project;
   const active = findings.find((f) => f.id === activeId) ?? findings[0];
+  const [editing, setEditing] = useState<string | null>(null); // A finding's id, or "new".
+
+  /** Asks before the user's own words are dropped. Returns false if they said no. */
+  function apply({ project: next, lost }: Corrected) {
+    if (lost.length && !confirm(`This also removes what you wrote or ticked for it:\n\n${lost.map((l) => `• ${l}`).join("\n")}\n\nContinue?`)) return false;
+    update((p) => ({ ...p, review: next.review, draft: next.draft }));
+    toast("Saved. The score, brief, checklist and questions are up to date.");
+    return true;
+  }
+  function save(id: string | null, c: Correction) {
+    const result = correctFinding(project, id, c);
+    if (typeof result === "string") return result;
+    if (apply(result)) { setEditing(null); onSelect(id ?? result.project.review.findings.at(-1)!.id); }
+    return null;
+  }
+
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[1.25fr_1fr]">
       <section aria-labelledby="original-heading" className="card lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
@@ -24,9 +45,34 @@ export function Evidence({ text, messages, findings, activeId, onSelect }: { tex
           <p className="text-sm text-soft"><mark className="bg-confirmed-mark px-1 text-ink">Confirmed</mark> <mark className="bg-unclear-mark px-1 text-ink">Unclear</mark>{findings.some((f) => f.replaces) && <> <mark className={`${MARK.replaced} px-1 text-ink`}>Replaced later</mark></>}</p>
         </div>
         <Highlighted text={text} messages={messages} findings={findings} activeId={active?.id ?? null} onSelect={onSelect} />
-        {active && <Detail finding={active} messages={messages} />}
+        {active && editing !== active.id && (
+          <>
+            <Detail finding={active} messages={messages} />
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <button type="button" className="btn" onClick={() => setEditing(active.id)}>Correct this</button>
+              <button type="button" className="btn" onClick={() => apply(rejectFinding(project, active.id))}>Take it out</button>
+              {active.was && <button type="button" className="btn" onClick={() => apply(undoCorrection(project, active.id))}>Undo my correction</button>}
+            </div>
+          </>
+        )}
+        {active && editing === active.id && <CorrectForm key={active.id} project={project} finding={active} onSave={(c) => save(active.id, c)} onCancel={() => setEditing(null)} />}
       </section>
-      <FindingList findings={findings} messages={messages} activeId={active?.id ?? null} onSelect={onSelect} />
+      <div className="space-y-5">
+        <section aria-labelledby="missed-heading" className="card">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h2 id="missed-heading" className="text-lg font-semibold">Is something wrong or missing?</h2><p className="text-sm text-soft">You have the last word. Correct a finding, or add one.</p></div>
+            {editing !== "new" && <button type="button" className="btn" onClick={() => setEditing("new")}>Add a missed point</button>}
+          </div>
+          {editing === "new" && <CorrectForm project={project} finding={null} onSave={(c) => save(null, c)} onCancel={() => setEditing(null)} />}
+          {rejected.length > 0 && (
+            <div className="mt-4 border-t border-line pt-3">
+              <h3 className="text-sm font-semibold">Taken out by you</h3>
+              <ul className="mt-1 divide-y divide-line">{rejected.map((f) => <li key={f.id} className="flex items-center justify-between gap-3 py-1.5"><span className="text-soft line-through">{f.title}</span><button type="button" className="btn" aria-label={`Bring back ${f.title}`} onClick={() => apply(undoCorrection(project, f.id))}>Bring back</button></li>)}</ul>
+            </div>
+          )}
+        </section>
+        <FindingList findings={findings} messages={messages} activeId={active?.id ?? null} onSelect={(id) => { setEditing(null); onSelect(id); }} />
+      </div>
     </div>
   );
 }
@@ -92,11 +138,12 @@ function Detail({ finding: f, messages }: { finding: Finding; messages: Message[
       </p>
       <h3 className="mt-0.5 text-xl font-semibold">{f.title}</h3>
       <p className="mt-2 leading-relaxed">{f.detail}</p>
+      {f.was && <p className="mt-1 text-sm text-soft">The analysis said: {f.was.title}, {DECISION_LABELS[f.was.decision].toLowerCase()}.</p>}
       {f.caution && <p className="mt-1 text-unclear">{f.caution}</p>}
       <dl className="mt-4 grid gap-x-5 gap-y-2.5 sm:grid-cols-[8.5rem_1fr]">
         <dt className="text-soft">Client’s words</dt>
         <dd>
-          {f.evidenceQuote ? <span className="whitespace-pre-wrap wrap-break-word">“{f.evidenceQuote}”</span> : "None. The request does not answer this."}
+          {f.evidenceQuote ? <span className="whitespace-pre-wrap wrap-break-word">“{f.evidenceQuote}”</span> : f.status === "missing" ? "None. The request does not answer this." : "None. You added this, and the brief says so."}
           {f.conflictQuote && <span className="mt-1 block whitespace-pre-wrap wrap-break-word">but also: “{f.conflictQuote}”</span>}
           {f.offsets.length > 0 && source(f.offsets.at(-1)!)}
           {f.offsets.length > 1 && <span className="mt-1 block text-sm text-soft">These words appear {f.offsets.length} times. All are highlighted, so check which one applies.</span>}
@@ -151,7 +198,7 @@ function FindingList({ findings, messages, activeId, onSelect }: { findings: Fin
                     className={`flex min-h-11 w-full cursor-pointer flex-wrap items-center justify-between gap-x-4 rounded-lg border border-l-4 px-3 py-2 text-left transition-colors ${STATUS[s].bar} ${activeId === f.id ? "border-pen bg-tint" : "border-line hover:bg-tint"}`}
                   >
                     <span className="font-medium">{f.title}</span>
-                    <span className="text-sm text-soft">{REQUIREMENT_TYPES[typeOf(f.topic)]} · {DECISION_LABELS[f.decision]}{messages.length > 0 && f.offsets.length > 0 && ` · Message ${messageAt(messages, f.offsets.at(-1)!) + 1}`}{f.replaces && ", changed"}</span>
+                    <span className="text-sm text-soft">{REQUIREMENT_TYPES[typeOf(f.topic)]} · {DECISION_LABELS[f.decision]}{messages.length > 0 && f.offsets.length > 0 && ` · Message ${messageAt(messages, f.offsets.at(-1)!) + 1}`}{f.replaces && ", changed"}{f.added ? " · Added by you" : f.was && " · Corrected by you"}</span>
                   </button>
                 </li>
               ))}

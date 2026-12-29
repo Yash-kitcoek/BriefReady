@@ -46,7 +46,7 @@ const MessageSchema = z.object({
   end: z.number().int().min(1),
 });
 
-const FindingSchema = Proposed.extend({
+const BaseFinding = Proposed.extend({
   id: z.string(),
   status: z.enum(["confirmed", "unclear", "missing"]),
   /** Findings about one underlying decision share this key. Scoring and questions count it once. */
@@ -57,7 +57,11 @@ const FindingSchema = Proposed.extend({
   caution: z.string().nullable(),
   /** The client's earlier words that a later message changed or cancelled. */
   replaces: z.array(z.object({ quote: z.string(), offset: z.number() })).optional(),
+  /** The user added this point. It may have no quote, and then it never shows as the client's words. */
+  added: z.boolean().optional(),
 });
+/** `was`: what the analysis said before the user corrected it. */
+const FindingSchema = BaseFinding.extend({ was: BaseFinding.optional() });
 
 const BriefFieldSchema = z.object({
   value: z.string(),
@@ -95,15 +99,25 @@ const ReviewSchema = z.object({
   findings: z.array(FindingSchema),
   /** Proposals whose quote was not in the request, or came from a sentence giving orders to an AI. Shown as a warning, never used in the brief. */
   needsReview: z.array(z.string()),
+  /** Findings the user took out. They can be brought back. */
+  rejected: z.array(FindingSchema).optional(),
   brief: z.array(BriefSectionSchema),
   checklist: z.array(ChecklistItemSchema),
   questions: z.array(QuestionSchema),
 });
 
+/** In order, inside the text, and at least one from the client. */
+const validMessages = ({ requestText, messages }: { requestText: string; messages: z.infer<typeof MessageSchema>[] }) =>
+  messages.every((m, i) => m.start >= (messages[i - 1]?.end ?? 0) && m.end > m.start && m.end <= requestText.length) && (!messages.length || messages.some((m) => m.byClient));
 export const RequestSchema = z
   .object({ requestText: z.string().trim().min(1).max(MAX_LENGTH), template: TemplateSchema.optional(), messages: z.array(MessageSchema).max(300).default([]) })
-  .refine(({ requestText, messages }) => messages.every((m, i) => m.start >= (messages[i - 1]?.end ?? 0) && m.end > m.start && m.end <= requestText.length) && (!messages.length || messages.some((m) => m.byClient)));
+  .refine(validMessages);
 export const AnalyzeResponseSchema = z.object({ originalRequest: z.string(), messages: z.array(MessageSchema).default([]), review: ReviewSchema });
+
+export const ReconsiderSchema = z
+  .object({ requestText: z.string().trim().min(1).max(MAX_LENGTH), messages: z.array(MessageSchema).max(300).default([]), title: z.string().trim().min(1).max(200), decision: Decision, quote: z.string().max(MAX_LENGTH).nullable(), note: z.string().trim().min(1).max(500) })
+  .refine(validMessages);
+export const ReconsiderResponseSchema = z.object({ finding: FindingSchema.nullable() });
 
 // --- Scope changes ---
 
@@ -206,7 +220,7 @@ export const ProjectSchema = z.object({
   /** Empty when the request is a single message. */
   messages: z.array(MessageSchema).default([]),
   template: TemplateSchema.optional(),
-  /** Analysis as returned. Never edited; the user's edits live in `draft`. */
+  /** The analysis with the user's corrections. The brief, checklist and questions here always follow from the findings; the user's edits to those live in `draft`. */
   review: ReviewSchema,
   draft: z.object({
     brief: z.array(BriefSectionSchema),
@@ -239,6 +253,8 @@ export const ClientResponse = ClientResponseSchema;
 export type ProposedFinding = z.infer<typeof Proposed> & { replacesQuote?: string | null };
 export type Extraction = { findings: ProposedFinding[] };
 export type Message = z.infer<typeof MessageSchema>;
+export type ReconsiderInput = z.infer<typeof ReconsiderSchema>;
+export type ReconsiderResponse = z.infer<typeof ReconsiderResponseSchema>;
 export type Finding = z.infer<typeof FindingSchema>;
 export type Status = Finding["status"];
 export type Decision = Finding["decision"];
@@ -275,6 +291,12 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   responsibility: "Responsibilities",
   acceptance: "Acceptance",
   other: "Other",
+};
+/** The usual group for a topic, used when the model or the user gives only a topic. */
+export const CATEGORY_OF: Record<Topic, Category> = {
+  deliverables: "deliverable", audience: "constraint", design: "constraint", authentication: "feature", payments: "feature", integrations: "feature",
+  admin: "feature", features: "feature", content: "content_asset", platform: "constraint", performance: "constraint", budget: "constraint",
+  deadline: "timeline", approval: "acceptance", revisions: "acceptance", maintenance: "responsibility", other: "other",
 };
 export const BOUNDARY_LABELS: Record<Boundary["kind"], string> = { assumption: "Assumptions", exclusion: "Exclusions", dependency: "Dependencies" };
 export const DECISION_LABELS: Record<Decision, string> = {

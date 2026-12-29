@@ -69,7 +69,7 @@ export function ProjectPage() {
 
   function regenerate() {
     if (!project) return;
-    if (isEdited(project) && !confirm("Regenerating replaces the brief, assumptions, checklist, questions and message, including your edits and settled points. Saved scope versions stay. Continue?")) return;
+    if (isEdited(project) && !confirm("Regenerating replaces the brief, assumptions, checklist, questions and message, including your edits, corrections and settled points. Saved scope versions stay. Continue?")) return;
     analyse(project, (r) => {
       update((p) => withNewReview(p, r.review));
       toast("New analysis ready.");

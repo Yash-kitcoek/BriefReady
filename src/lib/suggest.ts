@@ -1,4 +1,5 @@
 import { clientSupplies } from "./basic-scan";
+import { quoted } from "./evidence";
 import type { Boundary, Finding, Topic } from "./types";
 
 // Suggestions come from these written rules, not from AI, so they cost no AI call and never pass as the client's words.
@@ -55,8 +56,8 @@ export function suggestBoundaries(findings: Finding[]): Boundary[] {
   const add = (b: Omit<Boundary, "id">) => { if (!all.some((x) => x.kind === b.kind && x.text === b.text)) all.push(b); };
 
   for (const f of findings) {
-    if (f.decision === "excluded") add({ kind: "exclusion", text: `${f.title}: "${f.evidenceQuote}"`, confirmed: true, note: "The client said this.", findingId: f.id });
-    if (f.decision === "required" && f.topic === "content" && clientSupplies(f.evidenceQuote!)) add({ kind: "dependency", text: `${f.title}: "${f.evidenceQuote}"`, confirmed: true, note: "The client said this.", findingId: f.id });
+    if (f.decision === "excluded") add({ kind: "exclusion", text: quoted(f), confirmed: true, note: f.evidenceQuote ? "The client said this." : "You added this.", findingId: f.id });
+    if (f.decision === "required" && f.topic === "content" && f.evidenceQuote && clientSupplies(f.evidenceQuote)) add({ kind: "dependency", text: quoted(f), confirmed: true, note: "The client said this.", findingId: f.id });
     if (["tentative", "conditional"].includes(f.decision) && ["deliverable", "feature"].includes(f.category))
       add({ kind: "exclusion", text: `${f.title}: raised but not agreed, so not included for now.`, confirmed: false, note: "Suggested because the client has not decided.", findingId: f.id });
     if (f.status !== "confirmed")

@@ -94,7 +94,7 @@ export function ProjectView({ project, update, tab, onTab: setTab, heading, save
 
       <TabPanel active={tab}>
         {tab === "overview" && <Overview project={project} update={update} onShow={(id) => { setActiveId(id); setTab("evidence"); }} onGo={setTab} />}
-        {tab === "evidence" && <Evidence text={project.originalRequest} messages={project.messages} findings={review.findings} activeId={activeId} onSelect={setActiveId} />}
+        {tab === "evidence" && <Evidence project={project} update={update} activeId={activeId} onSelect={setActiveId} />}
         {tab === "brief" && (
           <>
             <BriefEditor brief={draft.brief} findings={review.findings} onChange={(brief) => update((p) => ({ ...p, draft: { ...p.draft, brief } }))} />

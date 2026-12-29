@@ -7,7 +7,7 @@ import { clientText } from "./conversation";
 import { askGroq } from "./groq";
 import { InvalidModelOutput, ProviderUnavailable } from "./provider-errors";
 import { TOPICS } from "./topics";
-import { ComparisonSchema, ConversationExtractionSchema, ExtractionSchema, type Message, type ScopeItem } from "./types";
+import { ComparisonSchema, ConversationExtractionSchema, ExtractionSchema, type Message, type ReconsiderInput, type ScopeItem } from "./types";
 
 const TOPIC_RULE = `topic is exactly one of these keys: ${Object.keys(TOPICS).join(", ")}. Dates and urgency are "deadline". Shops, carts and payment are "payments". Dashboards and stock are "admin". Style is "design". Text, photos and logos are "content". Who signs off is "approval".`;
 
@@ -132,14 +132,24 @@ function fence(name: string, text: string) {
   return `<${name} id="${id}">\n${text}\n</${name} id="${id}">`;
 }
 
-export function extractFindings(requestText: string, oidcToken: string | null, messages: Message[] = []) {
-  const hints = findVagueTerms(clientText(requestText, messages)).map((t) => t.match);
-  const text = messages.length
+/** Messages get a header each, so the model knows who said what and when. */
+const withHeaders = (requestText: string, messages: Message[]) =>
+  messages.length
     ? messages.map((m, i) => `[message ${i + 1}, ${m.byClient ? "client" : "freelancer"}${m.at ? `, ${m.at}` : ""}]\n${requestText.slice(m.start, m.end)}`).join("\n\n")
     : requestText;
+
+export function reconsiderFinding({ requestText, messages, title, decision, quote, note }: ReconsiderInput, oidcToken: string | null) {
+  return ask(ExtractionSchema, `${REVIEW_PROMPT}${messages.length ? CONVERSATION_RULES : ""}
+
+This time, judge a single point again and return exactly one finding. The freelancer thinks the earlier reading is wrong. Decide from the client's words alone: agree only if they support the freelancer, and otherwise keep the reading and say why in detail.`,
+  `${fence("client_request", withHeaders(requestText, messages))}\n\nThe point:\n${fence("point", JSON.stringify({ title, decision, evidenceQuote: quote }))}\n\nThe freelancer's remark:\n${fence("remark", note)}`, oidcToken);
+}
+
+export function extractFindings(requestText: string, oidcToken: string | null, messages: Message[] = []) {
+  const hints = findVagueTerms(clientText(requestText, messages)).map((t) => t.match);
   // A single message keeps the shorter prompt it was measured with.
   const [schema, prompt] = messages.length ? [ConversationExtractionSchema, REVIEW_PROMPT + CONVERSATION_RULES] : [ExtractionSchema, REVIEW_PROMPT];
-  return ask(schema, prompt, `Review this project request.\n\n${fence("client_request", text)}\n\n${
+  return ask(schema, prompt, `Review this project request.\n\n${fence("client_request", withHeaders(requestText, messages))}\n\n${
     hints.length ? `A keyword scan noticed these possibly vague words; judge each in context: ${hints.join(", ")}.\n` : ""
   }Quotes must be exact substrings of the request.`, oidcToken);
 }

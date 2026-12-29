@@ -22,6 +22,9 @@ export function clientQuote(text: string, quote: string): string | null {
   return at === undefined ? null : text.slice(at, at + quote.length);
 }
 
+/** A point the user added has no client words, and says so wherever it appears. */
+export const quoted = (f: { title: string; evidenceQuote: string | null }) => (f.evidenceQuote ? `${f.title}: "${f.evidenceQuote}"` : `${f.title} (added by the freelancer, not in the client's message)`);
+
 type Range = { id: string; start: number; end: number; tone: string };
 export type Segment = { text: string; ids: string[]; tone: string | null };
 

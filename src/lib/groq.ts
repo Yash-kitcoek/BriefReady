@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { ProviderUnavailable } from "./provider-errors";
 import { TOPICS, type Topic } from "./topics";
-import { CATEGORY_LABELS, type Category } from "./types";
+import { CATEGORY_LABELS, CATEGORY_OF } from "./types";
 
 const URL = "https://api.groq.com/openai/v1/chat/completions";
 
@@ -13,12 +13,6 @@ const rejected = (reason: string, usage?: unknown) => {
 };
 
 const TOPIC_ALIASES: Record<string, string> = { timeline: "deadline", content_asset: "content", acceptance: "approval", constraint: "platform", feature: "features", deliverable: "deliverables", responsibility: "maintenance" };
-
-const CATEGORY_OF: Record<Topic, Category> = {
-  deliverables: "deliverable", audience: "constraint", design: "constraint", authentication: "feature", payments: "feature", integrations: "feature",
-  admin: "feature", features: "feature", content: "content_asset", platform: "constraint", performance: "constraint", budget: "constraint",
-  deadline: "timeline", approval: "acceptance", revisions: "acceptance", maintenance: "responsibility", other: "other",
-};
 
 /** The model mixes up topic and category names. Both only group findings, so they are safe to correct; anything else still fails. */
 function withKnownGroups(value: unknown): unknown {

@@ -13,7 +13,8 @@ export function waitingChanges(project: Project) {
 /** The date the client gave, from the agreed scope or, before that, from the request. */
 export function agreedDate({ baselines, review }: Pick<Project, "baselines" | "review">): string | null {
   const scope = baselines.at(-1);
-  const text = scope ? scope.items.find((i) => i.topic === "deadline" && i.kind === "included")?.title : review.findings.find((f) => f.topic === "deadline" && f.decision === "required")?.evidenceQuote;
+  const said = review.findings.find((f) => f.topic === "deadline" && f.decision === "required");
+  const text = scope ? scope.items.find((i) => i.topic === "deadline" && i.kind === "included")?.title : said?.evidenceQuote ?? said?.title;
   return text ? (text.match(DATE_PATTERN)?.[0] ?? text) : null;
 }
 

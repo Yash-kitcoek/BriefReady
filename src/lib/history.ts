@@ -1,9 +1,15 @@
 import { CLASSIFICATION_LABELS, KIND_NOTE } from "./compare";
 import { messageAt, messageName } from "./conversation";
 import { shortPrint } from "./fingerprint";
-import type { Project } from "./types";
+import { DECISION_LABELS, type Project } from "./types";
 
 export type Entry = { at: string | null; title: string; who: string; lines: string[] };
+
+const corrections = ({ review }: Project) => [
+  ...review.findings.filter((f) => f.was).map((f) => `Corrected by the freelancer: ${f.title}, ${DECISION_LABELS[f.decision].toLowerCase()} (the analysis said: ${DECISION_LABELS[f.was!.decision].toLowerCase()})`),
+  ...review.findings.filter((f) => f.added).map((f) => `Added by the freelancer: ${f.title}`),
+  ...(review.rejected ?? []).map((f) => `Taken out by the freelancer: ${f.title}`),
+];
 
 /** Everything the project has recorded, oldest first. Names of clients are as typed on the review page, not verified. */
 export function history(p: Project): Entry[] {
@@ -11,7 +17,7 @@ export function history(p: Project): Entry[] {
   const entries: Entry[] = [
     {
       at: p.createdAt ?? null, who: "Client", title: "Request received and analysed",
-      lines: [...(p.messages.length ? [`Conversation of ${p.messages.length} messages, ${p.messages.filter((m) => m.byClient).length} from the client.`, ...p.review.findings.flatMap((f) => (f.replaces ?? []).map((r) => `${f.title}: “${r.quote}” was replaced by “${f.evidenceQuote}” (${messageName(p.messages, messageAt(p.messages, f.offsets.at(-1)!))})`))] : []), `“${p.originalRequest.length > 240 ? `${p.originalRequest.slice(0, 240)}...` : p.originalRequest}”`, `Latest analysis: ${count("confirmed")} confirmed, ${count("unclear")} unclear, ${count("missing")} missing. ${p.review.mode === "ai" ? "Read by AI, checked by code." : "Basic keyword scan, not AI."}`],
+      lines: [...(p.messages.length ? [`Conversation of ${p.messages.length} messages, ${p.messages.filter((m) => m.byClient).length} from the client.`, ...p.review.findings.flatMap((f) => (f.replaces ?? []).map((r) => `${f.title}: “${r.quote}” was replaced by “${f.evidenceQuote}” (${messageName(p.messages, messageAt(p.messages, f.offsets.at(-1)!))})`))] : []), `“${p.originalRequest.length > 240 ? `${p.originalRequest.slice(0, 240)}...` : p.originalRequest}”`, `Latest analysis: ${count("confirmed")} confirmed, ${count("unclear")} unclear, ${count("missing")} missing. ${p.review.mode === "ai" ? "Read by AI, checked by code." : "Basic keyword scan, not AI."}`, ...corrections(p)],
     },
     ...p.shares.map((s): Entry => ({ at: s.createdAt, who: "You", title: "Brief shared with the client", lines: [`The link works until ${s.expiresAt.slice(0, 10)}.`] })),
     ...p.responses.map((r): Entry => ({ at: r.respondedAt, who: `${r.name} (name typed by the client)`, title: r.decision === "approved" ? "Client approved the brief" : "Client asked for changes", lines: r.comment ? [`“${r.comment}”`] : [] })),

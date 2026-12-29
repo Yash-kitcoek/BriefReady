@@ -1,4 +1,5 @@
 import { basicScan } from "./basic-scan";
+import { isCorrected } from "./correct";
 import { EMPTY_ESTIMATE } from "./estimate";
 import { buildReview } from "./review";
 import { suggestBoundaries, suggestCriteria } from "./suggest";
@@ -23,9 +24,10 @@ const freshDraft = (review: Review): Project["draft"] => ({
 });
 
 /** True when a new analysis would throw away the user's own changes. */
-export function isEdited({ draft, review }: Project) {
+export function isEdited(project: Project) {
+  const { draft, review } = project;
   const text = (d: Project["draft"]) => JSON.stringify(ProjectSchema.shape.draft.parse({ ...d, tone: "professional" }));
-  return text(draft) !== text(freshDraft(review));
+  return isCorrected(project) || text(draft) !== text(freshDraft(review));
 }
 
 /** Projects saved before criteria and boundaries existed. Their "Not included" lines move to the exclusions with any edits. */
