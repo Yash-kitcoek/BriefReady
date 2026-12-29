@@ -1,10 +1,10 @@
 "use client";
 
-import { deleteProject, saveSettings } from "@/lib/storage";
+import { saveSettings } from "@/lib/storage";
 import type { Settings } from "@/lib/types";
 import { CURRENCIES, NumberField } from "./estimate-tab";
 import { Privacy } from "./new-project";
-import { downloadProject, ImportButton } from "./project-list";
+import { discard, downloadProject, ImportButton } from "./project-list";
 import { PageTitle, Shell } from "./shell";
 import { setTheme } from "./theme-toggle";
 import { CardHeader, toast } from "./ui";
@@ -24,8 +24,8 @@ export function SettingsPage() {
   const estimate = (part: Partial<Settings["estimate"]>) => change({ ...settings!, estimate: { ...settings!.estimate, ...part } });
 
   function deleteAll() {
-    if (!confirm(`Delete all ${projects.length} projects from this browser? This cannot be undone. Download the ones you need first.`)) return;
-    for (const p of projects) deleteProject(p.id);
+    if (!confirm(`Delete all ${projects.length} projects from this browser? This cannot be undone, and their open review links stop working. Download the ones you need first.`)) return;
+    projects.forEach(discard);
     toast("All projects deleted.");
   }
 

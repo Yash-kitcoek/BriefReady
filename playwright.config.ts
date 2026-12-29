@@ -15,10 +15,13 @@ export default defineConfig({
   ],
   webServer: process.env.BASE_URL
     ? undefined
-    : {
-        command: "npx next start -p 3100",
-        url: baseURL,
-        // Blank credentials: the browser tests must never call a paid model.
-        env: { AI_PROVIDER_API_KEY: "", GROQ_API_KEY: "", VERCEL_OIDC_TOKEN: "" },
-      },
+    : [
+        { command: "node e2e/fake-store.mjs", url: "http://localhost:3199" },
+        {
+          command: "npx next start -p 3100",
+          url: baseURL,
+          // Blank credentials: the browser tests must never call a paid model or a real database.
+          env: { AI_PROVIDER_API_KEY: "", GROQ_API_KEY: "", VERCEL_OIDC_TOKEN: "", KV_REST_API_URL: "http://localhost:3199", KV_REST_API_TOKEN: "test" },
+        },
+      ],
 });

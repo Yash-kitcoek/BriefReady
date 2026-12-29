@@ -108,7 +108,8 @@ test("full journey: vague request to protected scope", async ({ page, context })
   expect(text).toContain("## Version 2");
 });
 
-test("client reviews the shared brief and the answer is recorded", async ({ page, context }) => {
+test("without a review store, the client answers with a code", async ({ page, context }) => {
+  await page.route("**/links", (r) => r.fulfill({ status: 501, json: { error: "off" } }));
   await page.goto("/app/new");
   await page.getByRole("link", { name: "Open the example project" }).click();
   await expect(page.getByText("Example project", { exact: true })).toBeVisible();
@@ -136,6 +137,142 @@ test("client reviews the shared brief and the answer is recorded", async ({ page
   await page.getByRole("button", { name: "Record response" }).click();
   await expect(page.getByText("Changes requested by Asha")).toBeVisible();
   await expect(page.getByText("Add opening hours", { exact: true })).toBeVisible();
+});
+
+test("live review: the client answers on another device and it arrives by itself", async ({ page, browser, request }) => {
+  test.skip((await request.get(`/links?ids=${"A".repeat(22)}`)).status() === 501, "No review store is connected there.");
+  await page.goto("/app/project?id=example");
+  await tab(page, "Client");
+  await page.getByRole("button", { name: "Create review link" }).click();
+  const copy = page.getByRole("listitem", { name: "Shared copy 1" });
+  await expect(copy).toContainText("Waiting for an answer");
+  const link = (await copy.getByRole("link", { name: "Open" }).getAttribute("href"))!;
+  expect(link).toMatch(/\/review\?id=[\w-]{22}#[\w-]{43}$/);
+  await noSidewaysScroll(page);
+
+  // A separate browser: no shared storage. The key must never leave it.
+  const device = await browser.newContext({ viewport: { width: 375, height: 740 } });
+  const client = await device.newPage();
+  const sent: string[] = [];
+  client.on("request", (r) => sent.push(r.url() + (r.postData() ?? "")));
+  await client.goto(link);
+  await expect(client.getByRole("region", { name: "Proposed brief" })).toContainText("Website");
+  await client.getByRole("button", { name: /^Comment on: Contact section: / }).click();
+  await client.getByLabel(/^Your comment on: Contact section: /).fill("With a map please");
+  await client.getByRole("button", { name: "Done" }).click();
+  await client.getByLabel("I want changes").check();
+  await client.getByLabel("Your name").fill("Asha");
+  await noSidewaysScroll(client);
+  await client.getByRole("button", { name: "Send my answer" }).click();
+  await expect(client.getByText("Your answer was sent")).toBeVisible();
+  expect(sent.join()).not.toContain(link.split("#")[1]);
+  expect(sent.join()).not.toContain("With a map");
+
+  // It arrives without any action, also in the bell when the user is elsewhere
+  await page.getByRole("link", { name: "Back to dashboard" }).click();
+  await expect(page.getByText("Changes requested", { exact: true })).toBeVisible({ timeout: 40_000 });
+  await page.getByRole("banner").getByLabel("Notifications: 1 waiting").click();
+  await page.getByRole("link", { name: /Asha asked for changes/ }).click();
+  await expect(copy).toContainText("Changes requested by Asha");
+  await expect(copy).toContainText("With a map please");
+  await expect(page.getByRole("banner").getByLabel("Notifications: none")).toBeVisible();
+
+  // A new copy, approved. Changing the brief afterwards is pointed out
+  await page.getByRole("button", { name: "Create review link" }).click();
+  const second = page.getByRole("listitem", { name: "Shared copy 2" });
+  await client.goto((await second.getByRole("link", { name: "Open" }).getAttribute("href"))!);
+  await client.getByLabel("I approve this scope").check();
+  await client.getByLabel("Your name").fill("Asha");
+  await client.getByRole("button", { name: "Send my answer" }).click();
+  await expect(client.getByText("Your answer was sent")).toBeVisible();
+  await expect(second).toContainText("Approved by Asha", { timeout: 40_000 });
+  await expect(second).not.toContainText("You changed the brief");
+  await tab(page, "Brief");
+  await page.getByLabel("Timeline, line 1").fill("Launch on 1 June");
+  await tab(page, "Client");
+  await expect(second).toContainText("You changed the brief after sharing this copy");
+
+  // A cancelled link stops working at once
+  page.once("dialog", (d) => d.accept());
+  await second.getByRole("button", { name: "Cancel link" }).click();
+  await expect(second).toContainText("Cancelled");
+  await client.reload();
+  await expect(client.getByRole("heading", { name: "This review link was cancelled" })).toBeVisible();
+  await device.close();
+});
+
+test("a whole conversation: later messages win", async ({ page }) => {
+  await page.goto("/app/new");
+  await page.getByRole("button", { name: "WhatsApp chat" }).click();
+  const box = page.getByRole("region", { name: "Conversation" });
+  await expect(box).toContainText("6 messages found");
+  await box.getByLabel("Which sender is you?").selectOption("None, they are all from the client");
+  await box.getByLabel("Which sender is you?").selectOption("Yash");
+  await noSidewaysScroll(page);
+  await page.getByRole("button", { name: "Analyse request" }).click();
+  await expect(page.getByRole("heading", { name: "Scope clarity" })).toBeVisible({ timeout: 100_000 });
+  await expect(page.getByText(/changed by a later message/)).toBeVisible();
+  await tab(page, "Evidence");
+  const request = page.getByRole("region", { name: "Original request" });
+  await expect(request.getByRole("listitem")).toHaveCount(6);
+  await expect(request.getByRole("listitem").nth(2)).toContainText("not used as evidence");
+  const findings = page.getByRole("region", { name: "Findings" });
+  await findings.getByRole("button", { name: /^(Delivery|Launch|Project)[^]*Message 6, changed/i }).first().click();
+  await expect(request).toContainText("From message 6, Meera, 9 Jan 2027, 08:20");
+  await expect(request.locator("s")).toContainText("1 March 2027");
+  await noSidewaysScroll(page);
+  await tab(page, "Brief");
+  await expect(page.getByRole("region", { name: "Deliverables checklist" })).not.toContainText(/pricing/i);
+
+  // Two people in a chat: the user has to say who they are
+  await page.goto("/app/new");
+  await page.getByLabel("Client request").fill("10 January 2027, Asha: We need a logo.\n11 January 2027, Ben: Sure!");
+  await expect(page.getByRole("button", { name: "Analyse request" })).toBeDisabled();
+  await page.getByLabel("Read this as one message instead").check();
+  await expect(page.getByRole("button", { name: "Analyse request" })).toBeEnabled();
+});
+
+test("the user corrects the AI and keeps their own edits", async ({ page }) => {
+  await page.goto("/app/project?id=example");
+  await tab(page, "Brief");
+  await page.getByLabel("Timeline, line 1").fill("Launch on 1 June");
+  await tab(page, "Evidence");
+  const findings = page.getByRole("region", { name: "Findings" });
+  await findings.getByRole("button", { name: /Contact section/ }).click();
+  await page.getByRole("button", { name: "Correct this" }).click();
+  const form = page.getByRole("form", { name: "Correct: Contact section" });
+  await form.getByLabel("Client’s words").fill("a contact page");
+  await form.getByRole("button", { name: "Save correction" }).click();
+  await expect(form.getByRole("alert")).toContainText("not in the client's message");
+  await form.getByLabel("Client’s words").fill("have a contact section");
+  await form.getByLabel("What the client decided").selectOption({ label: "Unclear: only being considered" });
+  await form.getByLabel("Question for the client").fill("Do you need a contact section now?");
+  await noSidewaysScroll(page);
+  await form.getByRole("button", { name: "Save correction" }).click();
+  await expect(findings.getByRole("button", { name: /Contact section/ })).toContainText("Corrected by you");
+
+  await page.getByRole("button", { name: "Add a missed point" }).click();
+  const add = page.getByRole("form", { name: "Add a missed point" });
+  await add.getByLabel("Name").fill("Price list");
+  await add.getByRole("button", { name: "Add point" }).click();
+  await expect(findings.getByRole("button", { name: /Price list/ })).toContainText("Added by you");
+  await page.reload();
+
+  await tab(page, "Brief");
+  await expect(page.getByLabel("Timeline, line 1")).toHaveValue("Launch on 1 June");
+  await expect(page.getByLabel("Features, line 1")).toHaveValue(/Price list \(added by the freelancer/);
+  const items = page.getByRole("region", { name: "Deliverables checklist" }).getByLabel("Checklist item");
+  await expect(items).toHaveCount(2);
+  await tab(page, "Client");
+  await expect(page.getByRole("textbox", { name: "Message to the client", exact: true })).toHaveValue(/Do you need a contact section now\?/);
+
+  await tab(page, "Evidence");
+  await findings.getByRole("button", { name: /Contact section/ }).click();
+  await page.getByRole("button", { name: "Undo my correction" }).click();
+  await page.getByRole("button", { name: "Take it out" }).click();
+  await page.getByRole("button", { name: "Bring back Contact section" }).click();
+  await tab(page, "Brief");
+  await expect(items).toHaveCount(3);
 });
 
 test("scoping tools: settle points, confirm assumptions, price a change", async ({ page, context }) => {
@@ -174,6 +311,7 @@ test("scoping tools: settle points, confirm assumptions, price a change", async 
   await expect(website.getByRole("textbox").last()).toHaveValue("Loads in the shop on a slow connection");
 
   // The client sees both, with open lines marked
+  await page.route("**/links", (r) => r.fulfill({ status: 501, json: { error: "off" } }));
   await tab(page, "Client");
   await page.getByRole("button", { name: "Create review link" }).click();
   const client = await context.newPage();

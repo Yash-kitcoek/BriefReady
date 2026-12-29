@@ -200,13 +200,28 @@ export const SettingsSchema = z.object({
   name: z.string().max(60).default(""),
   estimate: EstimateSchema.pick({ rate: true, currency: true, hoursPerDay: true, bufferPercent: true }).default({ rate: 0, currency: "USD", hoursPerDay: 8, bufferPercent: 0 }),
 });
-const ShareSchema = z.object({ id: z.string(), hash: z.string(), createdAt: z.string(), expiresAt: z.string() });
+export const SHARE_DAYS = 14;
+const SharedSections = z.array(z.object({ label: z.string(), lines: z.array(z.string()) }));
+const ShareSchema = z.object({
+  id: z.string(), hash: z.string(), createdAt: z.string(), expiresAt: z.string(),
+  /** Exactly what the client was shown. Missing on links made by an earlier version. */
+  brief: SharedSections.optional(),
+  /** The agreed scope version at that time, if there was one. */
+  version: z.number().nullable().optional(),
+  /** Set for links kept on the server. `key` decrypts; `token` allows cancelling. */
+  live: z.object({ id: z.string(), key: z.string(), token: z.string() }).optional(),
+  cancelledAt: z.string().optional(),
+});
 const ClientResponseSchema = z.object({
   hash: z.string(),
   decision: z.enum(["approved", "changes"]),
   name: z.string().max(200),
   comment: z.string().max(4_000),
+  /** Comments on single lines of the brief. */
+  notes: z.array(z.object({ label: z.string().max(200), line: z.string().max(4_000), comment: z.string().max(1_000) })).max(100).optional(),
   respondedAt: z.string(),
+  /** Arrived by itself and not looked at yet. */
+  unread: z.boolean().optional(),
 });
 
 export const ProjectSchema = z.object({
@@ -244,11 +259,13 @@ export const ProjectSchema = z.object({
 export const SharedBriefSchema = z.object({
   id: z.string(),
   name: z.string(),
-  brief: z.array(z.object({ label: z.string(), lines: z.array(z.string()) })),
+  brief: SharedSections,
   createdAt: z.string(),
   expiresAt: z.string(),
 });
 export const ClientResponse = ClientResponseSchema;
+/** A line of the server's reply about one link. */
+export const LinkStateSchema = z.object({ state: z.enum(["open", "cancelled"]), data: z.string().nullable().default(null), answers: z.array(z.object({ at: z.string(), data: z.string() })) });
 
 export type ProposedFinding = z.infer<typeof Proposed> & { replacesQuote?: string | null };
 export type Extraction = { findings: ProposedFinding[] };
@@ -278,6 +295,7 @@ export type Estimate = z.infer<typeof EstimateSchema>;
 export type Settings = z.infer<typeof SettingsSchema>;
 export type Project = z.infer<typeof ProjectSchema>;
 export type SharedBrief = z.infer<typeof SharedBriefSchema>;
+export type Share = z.infer<typeof ShareSchema>;
 export type ClientResponse = z.infer<typeof ClientResponseSchema>;
 export type { Topic };
 

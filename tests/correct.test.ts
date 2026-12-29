@@ -59,7 +59,10 @@ describe("correcting a finding", () => {
     expect(website(p).criteria).toEqual(website(before).criteria);
     expect(p.estimate.hours[website(p).id]).toBe(12);
     expect(p.draft.questions.map((q) => q.question)).toContain("My own question?");
-    expect(p.draft.questions).toHaveLength(before.draft.questions.length); // The removed question stays removed.
+    // The removed question stays removed, and "which payment provider?" goes with the payments.
+    expect(p.draft.questions).toHaveLength(before.draft.questions.length - 1);
+    const kept = ok(correctFinding(before, find(before, "Online payments").id, as(before, "Online payments", { title: "Card payments" }))).project;
+    expect(kept.review.findings.some((f) => f.topic === "payments" && f.status === "missing")).toBe(true);
     expect(p.draft.boundaries).toEqual(expect.arrayContaining(before.draft.boundaries.filter((b) => b.confirmed)));
     expect(p.draft).toMatchObject({ message: "My message", settled: ["deadline"] });
   });

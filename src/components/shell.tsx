@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { waitingChanges } from "@/lib/status";
+import { syncAnswers } from "@/lib/sync";
 import { Icon, type IconName } from "./icons";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
-import { Menu } from "./ui";
+import { Menu, toast } from "./ui";
 import { useSaved } from "./use-saved";
 
 const PAGES: { href: string; label: string; icon: IconName }[] = [
@@ -17,11 +18,35 @@ const PAGES: { href: string; label: string; icon: IconName }[] = [
   { href: "/app/settings", label: "Settings", icon: "settings" },
 ];
 
+const CHECK_EVERY = 20_000;
+/** While a page is visible, asks for client answers. Nothing is sent when no live link is open. */
+function useClientAnswers() {
+  useEffect(() => {
+    let busy = false;
+    const check = async () => {
+      if (busy || document.visibilityState !== "visible") return;
+      busy = true;
+      // Offline or an interrupted request: the next round tries again.
+      const arrived = await syncAnswers().catch(() => []);
+      busy = false;
+      const last = arrived.at(-1);
+      if (last) toast(`${last.reply.name} ${last.reply.decision === "approved" ? "approved" : "asked for changes to"} “${last.project}”.`);
+    };
+    check();
+    const timer = setInterval(check, CHECK_EVERY);
+    document.addEventListener("visibilitychange", check);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", check); };
+  }, []);
+}
+
 /** The frame around every app page. `sections` are the parts of the open project. */
 export function Shell({ children, sections }: { children: ReactNode; sections?: ReactNode }) {
   const path = usePathname();
   const saved = useSaved();
+  useClientAnswers();
+  const unread = (saved?.projects ?? []).flatMap((project) => project.responses.filter((r) => r.unread).map((reply) => ({ project, reply })));
   const waiting = (saved?.projects ?? []).map((project) => ({ project, count: waitingChanges(project).length })).filter((w) => w.count);
+  const alerts = waiting.length + unread.length;
   const name = saved?.settings.name.trim();
 
   return (
@@ -30,15 +55,20 @@ export function Shell({ children, sections }: { children: ReactNode; sections?: 
         <Logo />
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <Menu label={waiting.length ? `Notifications: ${waiting.length} waiting` : "Notifications: none"} trigger={
-            <span className="relative -mx-1"><Icon name="bell" />{waiting.length > 0 && <span className="absolute -top-2 -right-2 grid min-w-4.5 place-items-center rounded-full bg-risk px-1 text-xs font-bold text-paper">{waiting.length}</span>}</span>
+          <Menu label={alerts ? `Notifications: ${alerts} waiting` : "Notifications: none"} trigger={
+            <span className="relative -mx-1"><Icon name="bell" />{alerts > 0 && <span className="absolute -top-2 -right-2 grid min-w-4.5 place-items-center rounded-full bg-risk px-1 text-xs font-bold text-paper">{alerts}</span>}</span>
           }>
+            {unread.map(({ project, reply }) => (
+              <Link key={project.id + reply.respondedAt} href={`/app/project?id=${project.id}&tab=client`} className="menu-item block py-2">
+                {reply.name} {reply.decision === "approved" ? "approved the brief" : "asked for changes"}<span className="block font-normal text-soft">{project.name}</span>
+              </Link>
+            ))}
             {waiting.map(({ project, count }) => (
               <Link key={project.id} href={`/app/project?id=${project.id}&tab=scope`} className="menu-item block py-2">
                 {project.name}<span className="block font-normal text-soft">{count} scope {count === 1 ? "change" : "changes"} waiting for a decision</span>
               </Link>
             ))}
-            {!waiting.length && <p className="p-3 text-sm text-soft">Nothing is waiting for you. New client requests outside an agreed scope show up here.</p>}
+            {!alerts && <p className="p-3 text-sm text-soft">Nothing is waiting for you. Client answers and requests outside an agreed scope show up here.</p>}
           </Menu>
           <Link href="/app/settings" aria-label="Your settings" className="grid size-10 place-items-center rounded-full bg-tint font-bold text-pen">{name ? name[0].toUpperCase() : <Icon name="people" />}</Link>
         </div>

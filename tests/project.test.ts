@@ -367,7 +367,7 @@ describe("history", () => {
   };
   it("lists everything in order, with who did it", () => {
     expect(history(p).map((e) => [e.title, e.who.split(" (")[0]])).toEqual([
-      ["Request received and analysed", "Client"], ["Brief shared with the client", "You"], ["Client approved the brief", "Asha"],
+      ["Request received and analysed", "Client"], ["Brief shared with the client", "You"], ["Client approved the brief, copy 1", "Asha"],
       ["Scope version 1 saved", "You"], ["New message compared with the scope", "Client"], ["Changes turned down, version 1 kept", "You"],
     ]);
     const text = historyText(p);

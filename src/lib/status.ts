@@ -1,5 +1,6 @@
 import { DATE_PATTERN } from "./basic-scan";
 import { readiness } from "./readiness";
+import { isOpen } from "./share";
 import type { Template } from "./templates";
 import type { Project } from "./types";
 
@@ -24,7 +25,7 @@ export function projectStatus(project: Project): { label: string; tone: "confirm
   const share = project.shares.at(-1);
   const answer = share && project.responses.findLast((r) => r.hash === share.hash);
   if (answer) return answer.decision === "approved" ? { label: "Approved by client", tone: "confirmed" } : { label: "Changes requested", tone: "unclear" };
-  if (share && share.expiresAt > new Date().toISOString()) return { label: "With the client", tone: "open" };
+  if (share && isOpen(share)) return { label: "With the client", tone: "open" };
   return readiness(project).label === "Ready to quote" ? { label: "Ready to quote", tone: "confirmed" } : { label: "In progress", tone: "open" };
 }
 

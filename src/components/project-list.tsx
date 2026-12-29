@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent, type ReactNode } from "react";
+import { cancelShare, isOpen } from "@/lib/share";
 import { ago, agreedDate, projectKind, projectStatus, waitingChanges } from "@/lib/status";
 import { deleteProject, parseProjectFile, saveProject } from "@/lib/storage";
 import type { Template } from "@/lib/templates";
@@ -24,10 +25,17 @@ export function download(content: string, name: string, type: string) {
 }
 export const downloadProject = (p: Project) => download(JSON.stringify(p, null, 2), "briefready-project.json", "application/json");
 
+/** Deletes the project and stops its review links, which nobody could cancel afterwards. */
+export function discard(p: Project) {
+  for (const s of p.shares) if (s.live && isOpen(s)) cancelShare(s, true).catch(() => {}); // The link still expires by itself.
+  deleteProject(p.id);
+}
+
 /** Asks first, because there is no copy anywhere else. */
 export function confirmDelete(p: Project) {
-  if (!confirm(`Delete "${p.name}" from this browser? This cannot be undone.`)) return false;
-  deleteProject(p.id);
+  const links = p.shares.some((s) => s.live && isOpen(s)) ? " Its open review links stop working too." : "";
+  if (!confirm(`Delete "${p.name}" from this browser? This cannot be undone.${links}`)) return false;
+  discard(p);
   toast("Project deleted.");
   return true;
 }

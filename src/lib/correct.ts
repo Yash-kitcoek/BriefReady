@@ -44,8 +44,8 @@ export function correctFinding(project: Project, id: string | null, c: Correctio
     ...(old && !old.added ? { was: old.was ?? original(old) } : { added: true }),
   };
   const others = review.findings.filter((f) => f.id !== next.id)
-    // "Delivery date is missing" is answered once a date is confirmed.
-    .filter((f) => open || f.status !== "missing" || !(TOPICS[c.topic].single ? f.topic === c.topic : isSameThing(f.title, title)));
+    // "Delivery date is missing" is answered once a date is confirmed. "Which payment provider?" is only answered if payments are ruled out.
+    .filter((f) => open || f.status !== "missing" || !(isSameThing(f.title, title) || (f.topic === c.topic && TOPICS[c.topic].single && (c.decision === "excluded" || !["payments", "authentication"].includes(c.topic)))));
   const at = old ? review.findings.indexOf(old) : -1;
   const findings = at < 0 ? [...others, next] : review.findings.flatMap((f) => (f === old ? [next] : others.includes(f) ? [f] : []));
   return withFindings(project, findings);

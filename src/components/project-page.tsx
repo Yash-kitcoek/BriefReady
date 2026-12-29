@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { fullText } from "@/lib/export";
 import { exampleProject, isEdited, withNewReview } from "@/lib/project";
 import { listProjects, loadProject, saveProject } from "@/lib/storage";
+import { SYNCED } from "@/lib/sync";
 import type { Project } from "@/lib/types";
 import { confirmDelete } from "./project-list";
 import { ProjectView, TABS, type Tab } from "./project-view";
@@ -40,6 +41,13 @@ export function ProjectPage() {
     setSaveFailed(!!found && !saveProject(found));
   }, [id, router]);
   useEffect(() => heading.current?.focus({ preventScroll: true }), [project?.id]);
+  // A client's answer, or an edit in another tab, was saved outside this page.
+  useEffect(() => {
+    const reload = () => { const latest = loadProject(id); if (latest) setProject((p) => (p?.id === latest.id && p.updatedAt !== latest.updatedAt ? latest : p)); };
+    window.addEventListener(SYNCED, reload);
+    window.addEventListener("storage", reload);
+    return () => { window.removeEventListener(SYNCED, reload); window.removeEventListener("storage", reload); };
+  }, [id]);
 
   function show(next: Tab) {
     history.replaceState(null, "", `?id=${id}&tab=${next}`);
