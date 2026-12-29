@@ -10,7 +10,7 @@ const split = (title, body, pic) => `<section class="split"><div><h2>${title}</h
 
 const pages = [
   `<section class="split cover"><div><div class="logo"><svg viewBox="0 0 32 32" width="44" height="44"><rect width="32" height="32" rx="9" fill="#5b30d6"/><path d="M9.5 16.5 14 21l9-10" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Brief<span>Ready</span></div><h1>Turn vague client requests into <span>clear</span> project scopes.</h1>
-    <p class="lead"><b>Team Cipher</b><br>HackTheFuture Hackathon, Round 2</p>
+    <p class="lead"><b>Team Cipher</b>, solo entry by Yash<br>HackTheFuture Hackathon, Round 2</p>
     <dl><dt>Live app</dt><dd>${link(LIVE)}</dd><dt>Code</dt><dd>${link(CODE)}</dd></dl><p class="note">Opens without an account or sign-in.</p></div>
     ${shot("overview", 274, 300, 980, 632, 640, "Counts of confirmed, unclear and missing points, the client request and the questions to ask")}</section>`,
 
@@ -110,11 +110,11 @@ const pages = [
     <div class="card"><h3>3. Correct the AI</h3><p>Change a wrong finding, or add one it missed. The score, brief, checklist and questions update from the correction.</p><p class="done"><b>Done when</b> one correction updates all four without losing the user's own edits.</p></div></div>
     <p class="note">Each one adds something the product cannot do today. None is a design change.</p></section>`,
 
-  `<section><h2>Limits, privacy and AI use</h2>
+  `<section><h2>Limits, privacy and who did what</h2>
     <div class="cols two"><div><h3>Limits today</h3><ul><li>A checked quote proves the words are there, not that they were understood correctly.</li><li>English only, one message at a time.</li><li>The free AI plan allows about one review a minute.</li><li>Projects stay in one browser. Client approval is a record, not a legal signature.</li></ul></div>
     <div><h3>Privacy</h3><p>BriefReady does not store or log the client's text on its server. For AI reviews the text goes to the AI provider.</p></div></div>
     <div class="cols two"><div><h3>AI in the product</h3><p>An AI model proposes findings and scope changes. Code checks them, and the user decides. Suggested checks, assumptions and project-type questions come from written rules, not AI.</p></div>
-    <div><h3>AI used to build it</h3><p>The code, tests, documents and this PDF were written with Claude Code, an AI coding assistant.</p></div></div>
+    <div><h3>Who did what</h3><p>Yash, the only member of Team Cipher: product idea, features, design direction, AI access, hosting, review and testing. Claude Code, an AI coding assistant, wrote the code, tests, documents and this PDF under that direction.</p></div></div>
     <p class="links">Live app: ${link(LIVE)}<br>Code: ${link(CODE)}</p></section>`,
 ];
 

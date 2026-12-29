@@ -81,6 +81,10 @@ Next.js 16, React 19 and TypeScript for one codebase with a server side; Zod so 
 - **Not AI:** the checks for each deliverable, the suggested assumptions, exclusions and dependencies, and the project-type questions come from written rules in `suggest.ts` and `templates.ts`. They are labelled as suggestions and never count as the client's words.
 - **To build it:** the code, tests, documents and benchmark labels were written with Claude Code.
 
+## Team
+
+Team Cipher is a solo entry by Yash, who did the product idea, features, design direction, AI access, hosting, review and testing. Claude Code wrote the code, tests and documents under that direction.
+
 ## Privacy
 
 Analysed text goes to the server and, for AI reviews, to the AI provider. BriefReady does not store or log it. Projects stay in the browser, unencrypted. Details: [docs/SECURITY.md](docs/SECURITY.md).
