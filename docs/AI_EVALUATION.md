@@ -71,6 +71,24 @@ Before run 1, a first attempt failed completely: the model used group names outs
 
 Other misses: in run 3 "We will provide all text and photos" was not listed, so content was wrongly shown as missing; an existing "WordPress site" or "the new site" is not always listed, and what a competitor has can appear as an unclear point.
 
+## Conversations, real AI, 29 December 2026
+
+`evals/chats.ts` has 8 short chats with changes of mind, a freelancer who suggests things, an email thread pasted newest first and an order to the AI. The expected state after the last message was written before the first run, with Claude Code, and needs an independent check.
+
+| Measure | First run | After fixes |
+| --- | --- | --- |
+| Points right after the last message | 25/29 | 28/29 |
+| Changes that show the earlier words | 1/7 | 7/7 |
+| Freelancer's ideas or orders to the AI confirmed | 0 | 0 |
+
+The model knew the final state but rarely said what it had replaced, and it overlooked page counts. Code now finds both. The fixes were made on these same chats, so **the second column is optimistic**. The basic scan gets 22 of 29 points and 6 of 7 changes.
+
+Still wrong: in the chat with an order to the AI, the booking page the client asked for came out as unclear.
+
+The benchmark of single requests above was not repeated after these changes. Their prompt did not change.
+
+Run it with `EVAL_URL=https://briefready-psi-two.vercel.app npm run eval -- -t conversations`; it takes about 6 minutes and 8 of the day's free requests.
+
 ## Results, basic scan, 28 December 2026
 
 | Measure | 12 new requests, before | 12 new requests, after | 18 tuning requests |

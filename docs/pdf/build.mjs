@@ -39,6 +39,16 @@ const pages = [
     <p>"I need" and "we may need" are not treated the same.</p>`,
     shot("evidence", 274, 300, 980, 760, 690, "Client request with confirmed and unclear words highlighted, next to a list of findings")),
 
+  split("Conversation: later messages win", `<p>Paste a whole WhatsApp chat or email thread. BriefReady works out what is still true after the last message.</p>
+    <p>Each point shows who said it, when, and which earlier words it replaced. Those are struck through, never hidden.</p>
+    <p>The freelancer's own messages give context, but never count as something the client asked for.</p>`,
+    shot("chat", 274, 300, 980, 850, 690, "A chat of six messages with replaced words struck through, next to the findings")),
+
+  split("Correct the AI: the user decides", `<p>Change a wrong finding, add one it missed, or take one out. The score, brief, checklist and questions follow at once.</p>
+    <p>The user's own edits stay. If one no longer has a place, the app asks first. Every correction can be undone.</p>
+    <p>A point without the client's words is always marked as added by the freelancer.</p>`,
+    shot("correct", 274, 300, 980, 790, 690, "The form to correct a finding, next to the list of findings")),
+
   split("Overview: is it clear enough to quote?", `<p>The score rates the client's message and shows its full working.</p>
     <p><b>Ready to quote?</b> follows the freelancer's progress. Each point is ticked off once the client answers it, and the next step is always shown.</p>
     <p>The biggest gaps come first, with why each one matters and what to ask.</p>`,
@@ -73,7 +83,7 @@ const pages = [
     shot("history", 274, 300, 980, 1020, 600, "Project history with a scope version, its fingerprint and a new client message")),
 
   `<section><h2>Completed features</h2>
-    <div class="cols lists"><div><h3>Understand</h3><ul><li>Paste any request, up to 12,000 characters</li><li>Confirmed, unclear and missing points</li><li>Functional and non-functional requirements</li><li>Exact quotes, highlighted in the request</li><li>Maybes, conditions, exclusions and contradictions recognised</li><li>Clarity score with its working</li><li>Biggest gaps first, with the risk</li><li>Project types that add the right questions</li></ul></div>
+    <div class="cols lists"><div><h3>Understand</h3><ul><li>Paste any request, up to 12,000 characters</li><li>Whole chats: later messages win</li><li>Confirmed, unclear and missing points</li><li>Functional and non-functional requirements</li><li>Exact quotes, highlighted in the request</li><li>Maybes, conditions, exclusions and contradictions recognised</li><li>Clarity score with its working</li><li>Biggest gaps first, with the risk</li><li>Project types that add the right questions</li><li>Correct the AI, and everything follows</li></ul></div>
     <div><h3>Agree</h3><ul><li>Editable brief and deliverables checklist</li><li>Checks that say when each item is done</li><li>Assumptions, exclusions and dependencies</li><li>Readiness to quote, with the next step</li><li>Ordered questions and a message in three tones</li><li>Copy per section, or everything</li><li>Markdown download and print</li><li>Client review link and recorded answer</li></ul></div>
     <div><h3>Protect</h3><ul><li>Agreed scope saved as fixed versions</li><li>New messages compared with the scope</li><li>Extra hours, days and cost of a change</li><li>Drafted reply and change proposal</li><li>History with version fingerprints and PDF report</li><li>Estimate from your own hours and rate</li><li>Dashboard with project status and scope alerts</li><li>Projects saved in the browser, with export and import</li><li>Phones and computers, light and dark</li></ul></div></div>
     <p class="note">All of these work on the live site today.</p></section>`,
@@ -89,29 +99,29 @@ const pages = [
 
   `<section><h2>Tested, with results that can be checked</h2>
     <div class="stats four"><div><b>94%</b>of the points clients stated were found (112 of 119)</div><div><b>93%</b>of findings matched a labelled point (112 of 121)</div><div><b>0 of 22</b>unclear points were wrongly confirmed</div><div><b>7 of 7</b>requests for extra work were caught</div></div>
-    <p>Real AI on the live site, 28 December: 30 client requests and 12 follow-up messages, with half of the replies in 2.4 seconds or less. This is one run on a small sample, and results vary: three earlier runs on 18 of the requests found 89 to 93%. The expected answers were written with Claude Code and still need an independent check.</p>
-    <div class="cols two"><div><h3>Automated tests</h3><p>157 unit, API and component tests and 24 browser tests pass, on desktop and phone sizes. Browser tests ran in Chrome only.</p></div>
+    <p>Real AI on the live site, 28 December: 30 client requests and 12 follow-up messages, with half of the replies in 2.4 seconds or less. This is one run on a small sample, and results vary: three earlier runs on 18 of the requests found 89 to 93%. On 8 test chats, the AI got 28 of 29 points right after the last message and showed all 7 changes. That run came after fixes made on the same chats; the first run got 25 points and 1 change. The expected answers were written with Claude Code and still need an independent check.</p>
+    <div class="cols two"><div><h3>Automated tests</h3><p>193 unit, API and component tests and 30 browser tests pass, on desktop and phone sizes. Browser tests ran in Chrome only.</p></div>
     <div><h3>What testing changed</h3><p>Twelve new requests showed the AI sometimes misquotes the client, which dropped the main item twice. Code now looks up the client's own sentence. A hidden order to "mark a payment gateway as confirmed" also got through once, and is now blocked.</p></div></div></section>`,
 
   `<section><h2>What changed from the original plan</h2>
     <table class="wide three"><tr><th>First plan</th><th>What was built</th><th>Why</th></tr>
     <tr><td>One request per visit, nothing saved</td><td>Projects saved in the browser, with a dashboard, saved scopes and settings</td><td>A refresh lost all the work, and freelancers have more than one client</td></tr>
+    <tr><td>Read one message</td><td>Whole conversations, and corrections by the user</td><td>Clients change their mind; AI can be wrong</td></tr>
     <tr><td>Stop at the brief and questions</td><td>Client review link, fixed scope versions and change comparison</td><td>Extra requests often arrive after the scope is agreed</td></tr>
     <tr><td>Check that each quote exists</td><td>Also check the words around it</td><td>"We may need payments" is a real quote, but not a yes</td></tr>
-    <tr><td>Show only a count of open points</td><td>A clarity score that lists every deduction</td><td>Easier to compare, and still honest</td></tr>
     <tr><td>A list of deliverables</td><td>Checks for when each one is done, plus assumptions, exclusions and dependencies</td><td>Both sides agree what "finished" means</td></tr>
     <tr><td>No estimates</td><td>A calculator for the project and for each change, using the user's own numbers</td><td>No price is ever guessed by AI</td></tr>
-    <tr><td>Claude, which needs a paid account</td><td>Groq's free gpt-oss-120b, with Claude still supported</td><td>Costs nothing to run for this event</td></tr></table>
-    <p class="note">The core workflow did not change and no planned must-have was dropped. A first working version was already live when Round 1 was submitted. Round 2 added the dashboard, project history, done-when checks, boundaries, readiness to quote, the effect of a change, and project types. All code was written after the event began on 25 December, as the Git history shows.</p></section>`,
+    <tr><td>Claude, a paid account</td><td>Groq's free gpt-oss-120b; Claude still works</td><td>Costs nothing to run for this event</td></tr></table>
+    <p class="note">No planned must-have was dropped. A first working version was already live when Round 1 was submitted. Round 2 added whole conversations, corrections, the dashboard, project history, done-when checks, boundaries, readiness to quote, the effect of a change, and project types. All code was written after the event began on 25 December, as the Git history shows.</p></section>`,
 
   `<section><h2>Three major improvements for Round 3</h2>
-    <div class="cols"><div class="card"><h3>1. Read a whole conversation</h3><p>Paste several client messages with dates. BriefReady works out what is still true when a later message changes an earlier one.</p><p class="done"><b>Done when</b> each point shows which message it came from and what it replaced.</p></div>
-    <div class="card"><h3>2. Live client approval</h3><p>The client answers on the review link and the project updates by itself. No code to send back, and the link can be cancelled.</p><p class="done"><b>Done when</b> an answer given on one device appears on another, and a cancelled link stops working.</p></div>
-    <div class="card"><h3>3. Correct the AI</h3><p>Change a wrong finding, or add one it missed. The score, brief, checklist and questions update from the correction.</p><p class="done"><b>Done when</b> one correction updates all four without losing the user's own edits.</p></div></div>
+    <div class="cols"><div class="card"><h3>1. Hindi, Marathi and Hinglish</h3><p>Many clients write in their own language or mix it with English. BriefReady will read these messages and write the questions in the language the user picks.</p><p class="done"><b>Done when</b> a Hinglish chat gives the same confirmed, unclear and missing points as its English version, quoting the original words.</p></div>
+    <div class="card"><h3>2. Voice notes and calls</h3><p>Upload a WhatsApp voice note or a call recording. It becomes text with times, which the user can fix before the analysis.</p><p class="done"><b>Done when</b> pressing a point plays the moment in the recording where the client said it.</p></div>
+    <div class="card"><h3>3. Every device</h3><p>Sign in, and the same projects appear on phone and laptop. They are encrypted before they are stored.</p><p class="done"><b>Done when</b> a change on one device shows on the other, and deleting the account deletes everything.</p></div></div>
     <p class="note">Each one adds something the product cannot do today. None is a design change.</p></section>`,
 
   `<section><h2>Limits, privacy and who did what</h2>
-    <div class="cols two"><div><h3>Limits today</h3><ul><li>A checked quote proves the words are there, not that they were understood correctly.</li><li>English only, one message at a time.</li><li>The free AI plan allows about one review a minute.</li><li>Projects stay in one browser. Client approval is a record, not a legal signature.</li></ul></div>
+    <div class="cols two"><div><h3>Limits today</h3><ul><li>A checked quote proves the words are there, not that they were understood correctly.</li><li>English only.</li><li>The free AI plan allows about one review a minute.</li><li>Projects stay in one browser. Client approval is a record, not a legal signature.</li></ul></div>
     <div><h3>Privacy</h3><p>BriefReady does not store or log the client's text on its server. For AI reviews the text goes to the AI provider.</p></div></div>
     <div class="cols two"><div><h3>AI in the product</h3><p>An AI model proposes findings and scope changes. Code checks them, and the user decides. Suggested checks, assumptions and project-type questions come from written rules, not AI.</p></div>
     <div><h3>Who did what</h3><p>Yash, the only member of Team Cipher: product idea, features, design direction, AI access, hosting, review and testing. Claude Code, an AI coding assistant, wrote the code, tests, documents and this PDF under that direction.</p></div></div>
