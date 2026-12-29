@@ -236,3 +236,12 @@ describe("conversations and second looks", () => {
     expect((await res.json()).error).toContain("set this point yourself");
   });
 });
+
+it("adds the page count the model overlooked, in a conversation only", async () => {
+  fetchMock.mockImplementation(async () => message(JSON.stringify({ findings: [{ ...proposed({ title: "Website", evidenceQuote: "website" }), replacesQuote: null }] })));
+  const requestText = "Build a 5-page website.\n\nMake it 8 pages instead.";
+  const span = (start: number, end: number) => ({ from: "A", at: null, byClient: true, start, end });
+  const pages = async (body: object) => (await (await post(body)).json()).review.findings.find((f: { title: string }) => f.title === "Number of pages");
+  expect(await pages({ requestText, messages: [span(0, 23), span(25, 49)] })).toMatchObject({ evidenceQuote: "8 pages", replaces: [{ quote: "5-page", offset: 8 }] });
+  expect(await pages({ requestText })).toBeUndefined();
+});

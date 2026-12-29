@@ -1,3 +1,4 @@
+import { givesValue } from "./basic-scan";
 import { clientText, messageAt } from "./conversation";
 import { clientQuote, findOffsets, quoted } from "./evidence";
 import { isRequest, onlyInAiOrder, readDecision, splitClauses, splitSentences } from "./language";
@@ -87,9 +88,10 @@ export function verifyEvidence(proposed: Extraction["findings"], requestText: st
     let replaces: Finding["replaces"];
 
     if (decision !== "unanswered") {
-      quote = clientQuote(requestText, item.evidenceQuote?.trim() ?? "") || findClause(item.title, said);
+      // If the quote is not real, or belongs to an order to the AI, the client may still have asked for this in a sentence of their own.
+      quote = [clientQuote(requestText, item.evidenceQuote?.trim() ?? ""), findClause(item.title, said)].find((q) => q && locate(q).length && !onlyInAiOrder(said, q)) ?? "";
       offsets = locate(quote);
-      if (!offsets.length || onlyInAiOrder(said, quote)) {
+      if (!offsets.length) {
         needsReview.push(item.title);
         continue;
       }
@@ -130,6 +132,26 @@ const ONE_ANSWER: Topic[] = ["deadline", "budget", "authentication", "payments",
 /** Points that hold a value, so a later mention is a change and not a repeat. */
 const isValue = (f: Finding) => f.topic === "deadline" || f.topic === "budget" || /^number of /i.test(f.title);
 
+/** The model often reports only the current state. This finds what the client wrote about the same thing before, if it said something else. */
+function earlierVersions(f: Finding, latest: number, messages: Message[], text: string): NonNullable<Finding["replaces"]> {
+  const words = normalise(f.title).split(" ").map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (f.status === "missing" || !words[0]) return [];
+  const mention = new RegExp(`(?<![\\p{L}\\p{N}])${words.join("[\\s-]+")}(?![\\p{L}\\p{N}])`, "iu");
+  return messages.slice(0, Math.max(latest, 0)).filter((m) => m.byClient).flatMap((m) => {
+    let from = m.start;
+    return splitSentences(text.slice(m.start, m.end)).flatMap(splitClauses).flatMap((raw) => {
+      const clause = raw.trim();
+      const at = text.indexOf(clause, from);
+      from = at + clause.length;
+      if (givesValue(f.topic, clause)) return f.evidenceQuote!.includes(clause) ? [] : [{ quote: clause, offset: at }];
+      const found = clause.match(mention);
+      if (!found || isValue(f)) return [];
+      const read = readDecision(clause, found.index!, found.index! + found[0].length);
+      return !read || read === f.decision || (statusOf(read) === "unclear" && f.status === "unclear") ? [] : [{ quote: found[0], offset: at + found.index! }];
+    });
+  });
+}
+
 /** What is still true after the last message. A change of mind is not a contradiction, and the replaced words stay visible. */
 function applyLaterMessages(findings: Finding[], messages: Message[], text: string, said: string): Finding[] {
   const messageOf = (f: Finding) => (f.offsets.length ? messageAt(messages, f.offsets.at(-1)!) : -1);
@@ -158,7 +180,7 @@ function applyLaterMessages(findings: Finding[], messages: Message[], text: stri
     current.push(replaces.length ? { ...f, replaces } : f);
   }
   // Keep the order the points came in, with what is still missing at the end.
-  return current.sort((a, b) => (a.offsets[0] ?? Infinity) - (b.offsets[0] ?? Infinity) || 0);
+  return current.map((f): Finding => { const replaces = f.replaces ?? earlierVersions(f, messageOf(f), messages, text); return replaces.length ? { ...f, replaces } : f; }).sort((a, b) => (a.offsets[0] ?? Infinity) - (b.offsets[0] ?? Infinity) || 0);
 }
 
 /** The same thing both required and excluded is a contradiction, not two facts. */

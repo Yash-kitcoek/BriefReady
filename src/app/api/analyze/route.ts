@@ -1,5 +1,5 @@
 import { readInput, withFallback } from "@/lib/api";
-import { basicScan, withCoreGaps } from "@/lib/basic-scan";
+import { basicScan, pageCounts, withCoreGaps } from "@/lib/basic-scan";
 import { clientText } from "@/lib/conversation";
 import { extractFindings } from "@/lib/provider";
 import { buildReview } from "@/lib/review";
@@ -21,7 +21,8 @@ export async function POST(req: Request) {
     "analyze",
     async () => {
       const { findings } = await extractFindings(requestText, req.headers.get("x-vercel-oidc-token"), messages);
-      return reply({ findings: withCoreGaps(findings, "The request does not mention this.") }, "ai");
+      const counted = messages.length && !findings.some((f) => /\bpages\b/i.test(f.title) && /\d|number|count/i.test(f.title)) ? [...findings, ...pageCounts(said)] : findings;
+      return reply({ findings: withCoreGaps(counted, "The request does not mention this.") }, "ai");
     },
     () => reply(basicScan(said), "basic"),
   );

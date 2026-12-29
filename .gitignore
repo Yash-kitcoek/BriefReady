@@ -48,3 +48,4 @@ next-env.d.ts
 
 evals/last-run.txt
 evals/last-reviews.json
+evals/last-chats.txt

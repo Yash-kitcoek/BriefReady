@@ -161,6 +161,18 @@ export function withCoreGaps(findings: ProposedFinding[], detail: string): Propo
   return all;
 }
 
+/** "5-page website", then "make it 8 pages". Models tend to overlook the count, so code always looks for it in a conversation. */
+export const pageCounts = (text: string): ProposedFinding[] =>
+  splitSentences(text).flatMap((s) => s.match(PAGE_COUNT)?.[0] ?? []).map((quote) => ({
+    decision: "required", topic: "other", category: "constraint", title: "Number of pages", detail: "Stated directly in the request.", evidenceQuote: quote, conflictQuote: null, impact: "medium", whyItMatters: null, ifUnresolved: null, question: null,
+  }));
+
+const ABOUT_LAUNCH = /\b(launch\w*|go(es)? live|live by|deadline|deliver\w*|finish\w*|complete\w*|done|ready|need it)\b/i;
+const ABOUT_MONEY = /\b(budget|pay|spend|cost|price)\b/i;
+/** True when the clause gives the project's date or budget, not the date of a photo delivery or the price of a product. */
+export const givesValue = (topic: Topic, clause: string) =>
+  topic === "deadline" ? DATE_PATTERN.test(clause) && ABOUT_LAUNCH.test(clause) && !MATERIAL.test(clause) : topic === "budget" && MONEY.test(clause) && ABOUT_MONEY.test(clause);
+
 /** Keyword rules used when no AI provider is available. It quotes the client and never paraphrases. */
 export function basicScan(text: string): Extraction {
   const findings = scanTerms(text);
@@ -173,12 +185,13 @@ export function basicScan(text: string): Extraction {
     if (MONEY.test(sentence)) confirm("budget", "constraint", "Budget", sentence);
     if (APPROVAL.test(sentence)) confirm("approval", "acceptance", "Approval", sentence);
     if (REVISIONS.test(sentence)) confirm("revisions", "acceptance", "Revision limit", sentence);
-    if (PAGE_COUNT.test(sentence)) confirm("other", "constraint", "Number of pages", sentence);
     if (SUPPORT.test(sentence)) confirm("maintenance", "responsibility", "Support after launch", sentence);
   }
 
   for (const t of findVagueTerms(text))
     findings.push({ decision: "ambiguous", topic: t.topic, category: t.category, title: `"${t.match}" is not defined`, detail: t.why, evidenceQuote: t.match, conflictQuote: null, impact: t.impact, whyItMatters: null, ifUnresolved: null, question: t.ask });
+
+  findings.push(...pageCounts(text));
 
   // "Live this Friday" and "no rush" cannot both be the plan.
   const relaxed = splitSentences(text).find((s) => NO_RUSH.test(s));
