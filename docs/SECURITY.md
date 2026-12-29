@@ -40,6 +40,12 @@ Neither caps total spending. Groq's free tier has its own limits and no bill. Fo
 | Shared brief | Inside the link | Cannot be withdrawn |
 | Logs | Route, error name and status code only | |
 
-## Client review links
+## Live review links
+
+The server stores only text it cannot read: brief and answers are encrypted in the browser with AES-256-GCM, and the key stays in the part of the link after `#`. Redis deletes everything after 14 days. Creating and answering are limited to 20 calls per ten minutes per address, stored as a hash for that time.
+
+Anyone who has the link can read the brief and the answers, and can answer. Names are typed, not verified. The server can see when a link is used and how large the text is. The link's key and cancel token are saved with the project in the browser and in a downloaded project file, so treat that file as private. Someone who controls the server could change the page's code; encryption does not protect against that.
+
+## Client review links without a database
 
 Anyone with the link can read the brief, and it may stay in chat or browser history. The 14-day expiry is checked by the page, so it stops ordinary use but not a determined reader. The response code proves which brief was answered, not who answered. Treat approvals as a record of a conversation. Version fingerprints show accidental or later edits, but only help the client if they kept the copy they were sent; see [ARCHITECTURE.md](ARCHITECTURE.md). Server-stored links with real revocation need a database; see [ROADMAP.md](ROADMAP.md).

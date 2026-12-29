@@ -8,13 +8,13 @@ import { ReconsiderResponseSchema, type Decision, type Finding, type Project } f
 import { ErrorNotice, Working } from "./ui";
 
 const CHOICES: Record<Decision, string> = {
-  required: "Confirmed: the client wants it",
-  excluded: "Confirmed: the client does not want it",
-  tentative: "Unclear: only being considered",
-  conditional: "Unclear: depends on something else",
-  ambiguous: "Unclear: the meaning is open",
-  conflicting: "Unclear: the client contradicts themselves",
-  unanswered: "Missing: the client has not said",
+  required: "Confirmed: wanted",
+  excluded: "Confirmed: not wanted",
+  tentative: "Unclear: a maybe",
+  conditional: "Unclear: it depends",
+  ambiguous: "Unclear: open meaning",
+  conflicting: "Unclear: contradiction",
+  unanswered: "Missing: not said",
 };
 
 /** Returns an error message from `onSave`, or null when it was saved. */

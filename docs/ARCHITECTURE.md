@@ -65,6 +65,33 @@ Each topic in `topics.ts` is either single-answer (deadline, budget, design) or 
 
 Exclusions cost nothing. If nothing is confirmed, the score cannot go above 39; otherwise a message with no requirements could score well. The bands start at 85, 65 and 40.
 
+## Conversations
+
+`conversation.ts` splits a pasted WhatsApp export, email thread or list of dated messages, oldest first. Text that does not start with a message header stays one message. The user says which sender they are, because the freelancer's "do you need a blog?" must never count as a request.
+
+The request text is the messages joined together, and each message is a range in it, so quotes and highlights work as before. `applyLaterMessages` in `review.ts` decides what is still true: a later message replaces an earlier one about the same point, and the earlier words are kept in `replaces` and shown struck through. The model may name the words a point replaces, but code checks that they are real, the client's, and earlier. Two statements in one message are still a contradiction.
+
+A single message uses exactly the prompt it was measured with.
+
+## Corrections
+
+`correct.ts` changes, adds or removes one finding, rebuilds everything that follows from the findings, and puts the user's edits back on top: it compares the draft with what the old findings produced, and keeps whatever differs. If an edit has no place any more, the user is asked first. The analysis' own version is kept in `was`, so every correction can be undone. A point without the client's words says it was added by the freelancer, everywhere.
+
+"Ask the AI to look again" (`/api/reconsider`) sends one finding and a remark. Its answer passes the same quote and wording checks and only fills in the form.
+
+## Live review links
+
+```
+freelancer's browser: brief + new random key -> AES-256-GCM -> POST /links -> Redis, 14 days
+link: /review?id=<id>#<key>        the part after # is never sent to a server
+client's browser:     GET /links/<id> -> decrypt -> answer -> encrypt -> POST /links/<id>
+freelancer's browser: GET /links?ids=... every 20 seconds while visible -> decrypt -> saved with the project
+```
+
+Each answer carries the hash of the brief it was given for, and is dropped if that is not the brief of this link. The server adds the time. Cancelling needs a token that only the freelancer's browser has; it deletes the brief at once and leaves an empty record, so the client is told the link was cancelled.
+
+The routes are not under `/api/` on purpose: the firewall allows 40 calls there per ten minutes to protect the AI, and checking for answers would use them up. They have their own limit, counted in Redis. Without a database, the older link with the brief inside it is used.
+
 ## Suggestions
 
 `suggest.ts` proposes checks for each deliverable, and assumptions, exclusions and dependencies. `templates.ts` adds questions for a chosen project type. Both are written rules, not AI: they cost no AI call, which matters on a free plan, and give the same result every time.

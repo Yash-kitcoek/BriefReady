@@ -245,7 +245,7 @@ test("the user corrects the AI and keeps their own edits", async ({ page }) => {
   await form.getByRole("button", { name: "Save correction" }).click();
   await expect(form.getByRole("alert")).toContainText("not in the client's message");
   await form.getByLabel("Client’s words").fill("have a contact section");
-  await form.getByLabel("What the client decided").selectOption({ label: "Unclear: only being considered" });
+  await form.getByLabel("What the client decided").selectOption({ label: "Unclear: a maybe" });
   await form.getByLabel("Question for the client").fill("Do you need a contact section now?");
   await noSidewaysScroll(page);
   await form.getByRole("button", { name: "Save correction" }).click();

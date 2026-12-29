@@ -43,6 +43,26 @@ Request:
 
 Response 200: `{ "mode", "changes", "needsReview" }`. Each change has `id`, `classification` (`new`, `modified`, `removed`, `uncertain` or `existing`), `requirement`, `topic`, `scopeItemId`, `originalState`, `evidenceQuote`, `offsets`, `why`, `potentialImpact`, `impact`, `action` and `accepted`, which starts as `false`.
 
+## POST /api/reconsider
+
+Request: `{ "requestText", "messages", "title", "decision", "quote", "note" }`. Response 200: `{ "finding" }`, or `null` if the client's words do not support one. 503 when no AI is available.
+
+`/api/analyze` and this call accept `messages`: `[{ "from", "at", "byClient", "start", "end" }]`, ranges of `requestText` in order. Findings may then have `replaces`: `[{ "quote", "offset" }]`.
+
+## Review links
+
+`data` is always encrypted in the browser.
+
+| Call | Body or header | Response |
+| --- | --- | --- |
+| `POST /links` | `{ "data" }` | `{ "id", "token", "expiresAt" }` |
+| `GET /links?ids=a,b` | | For each id: `{ "state", "answers" }` or `null` |
+| `GET /links/<id>` | | `{ "state", "data", "expiresAt", "answers" }` |
+| `POST /links/<id>` | `{ "data" }` | `{ "ok": true }` |
+| `DELETE /links/<id>` | `Authorization: Bearer <token>` | `{ "ok": true }` |
+
+404 or 410: expired or cancelled. 501: no database is connected.
+
 ## Errors
 
 | Status | Meaning |

@@ -15,7 +15,8 @@ A general AI chat makes this worse, because it fills gaps with sensible-sounding
 ## What it does
 
 1. **Understand the scope.** Findings are confirmed, unclear or missing, each linked to the client's exact words. A clarity score from 0 to 100 shows its full working. The biggest gaps come first, with why they matter, what could go wrong and what to ask.
-2. **Agree on the scope.** Open questions become one editable message in three tones. Each deliverable gets checks that say when it is done, and assumptions, exclusions and dependencies are suggested for you to confirm. The edited brief can be shared as a link, and the client's approval or change request is recorded with its time.
+   Paste a whole WhatsApp chat or email thread and later messages win: each point shows which message it came from and what it replaced. If the AI is wrong, correct the finding or add one, and the score, brief, checklist and questions follow while your own edits stay.
+2. **Agree on the scope.** Open questions become one editable message in three tones. Each deliverable gets checks that say when it is done, and assumptions, exclusions and dependencies are suggested for you to confirm. The edited brief can be shared as a link. The client approves it or comments on single lines from any device, the answer appears in the project by itself, and you can cancel the link.
 3. **Know when to quote.** Tick off points as the client answers them. "Ready to quote?" shows what still blocks a price and the next step to take.
 4. **Protect the scope.** Save the agreed scope as a fixed version. Paste a new client message to see what is new, modified, removed or already covered, with evidence and a draft reply. Add your own hours to see the extra time and cost, and copy a change proposal.
 5. **Keep the record.** History lists every request, share, answer, version and decision with its time, and saves as a PDF report. Each scope version has a SHA-256 fingerprint. Send it to the client with the scope, and both sides can tell later whether the version was altered.
@@ -49,6 +50,7 @@ It works without any key, using the basic keyword scan. For AI reviews, use one 
 | --- | --- |
 | `GROQ_API_KEY` | Optional. Groq API key, used only on the server |
 | `AI_PROVIDER_API_KEY` | Optional. Anthropic API key, used only on the server. Wins if both are set |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Optional. A Redis database (Upstash) for live review links. Without it, the brief travels inside the link and the client sends back a code |
 | `AI_PROVIDER_MODEL` | Optional. Replaces the default model: `openai/gpt-oss-120b` on Groq, or Claude Opus 5.6, which needs 30-day data retention at the provider |
 
 ## Test it
@@ -87,7 +89,7 @@ Team Cipher is a solo entry by Yash, who did the product idea, features, design 
 
 ## Privacy
 
-Analysed text goes to the server and, for AI reviews, to the AI provider. BriefReady does not store or log it. Projects stay in the browser, unencrypted. Details: [docs/SECURITY.md](docs/SECURITY.md).
+Analysed text goes to the server and, for AI reviews, to the AI provider. BriefReady does not store or log it. Projects stay in the browser, unencrypted. A live review link stores the shared brief and the answers for 14 days, encrypted with a key that only the link holds. Details: [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Limits
 
